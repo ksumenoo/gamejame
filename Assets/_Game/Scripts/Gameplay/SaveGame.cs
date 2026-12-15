@@ -41,28 +41,28 @@ namespace Jam.Gameplay
             public int flash = -1;
         }
 
-        public static bool HasSave => PlayerPrefs.HasKey(KeyData);
+        public static bool HasSave => GamePrefs.HasKey(KeyData);
 
         /// <summary>Следующая загрузка сцены игры — восстановить сохранение, а не начинать с письма.</summary>
         public static bool PendingRestore { get; set; }
 
         static Data Load()
         {
-            try { return JsonUtility.FromJson<Data>(PlayerPrefs.GetString(KeyData, "{}")) ?? new Data(); }
+            try { return JsonUtility.FromJson<Data>(GamePrefs.GetString(KeyData, "{}")) ?? new Data(); }
             catch { return new Data(); }
         }
 
         static void Store(Data d)
         {
-            PlayerPrefs.SetString(KeyData, JsonUtility.ToJson(d));
-            PlayerPrefs.Save();
+            GamePrefs.SetString(KeyData, JsonUtility.ToJson(d));
+            GamePrefs.Save();
         }
 
         public static void Clear()
         {
-            for (int i = 0; i <= 9; i++) PlayerPrefs.DeleteKey(KeyPlate + i);
-            PlayerPrefs.DeleteKey(KeyData);
-            PlayerPrefs.Save();
+            for (int i = 0; i <= 9; i++) GamePrefs.DeleteKey(KeyPlate + i);
+            GamePrefs.DeleteKey(KeyData);
+            GamePrefs.Save();
         }
 
         // ---------------- запись ----------------
@@ -75,7 +75,7 @@ namespace Jam.Gameplay
             if (plate != null && plate.Image)
             {
                 var jpg = ToJpg(plate.Image);
-                if (jpg != null) PlayerPrefs.SetString(KeyPlate + scene.index, Convert.ToBase64String(jpg));
+                if (jpg != null) GamePrefs.SetString(KeyPlate + scene.index, Convert.ToBase64String(jpg));
             }
             var flash = UnityEngine.Object.FindAnyObjectByType<MagnesiumFlash>();
             if (flash) d.flash = flash.Charges;
@@ -114,7 +114,7 @@ namespace Jam.Gameplay
 
         static Texture2D LoadPlate(int index)
         {
-            var s = PlayerPrefs.GetString(KeyPlate + index, null);
+            var s = GamePrefs.GetString(KeyPlate + index, null);
             if (string.IsNullOrEmpty(s)) return null;
             try
             {

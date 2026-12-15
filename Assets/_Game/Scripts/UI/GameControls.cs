@@ -56,9 +56,9 @@ namespace Jam
         public static string Path(Command id)
         {
             var fallback = Bindings[(int)id].path;
-            if (id == Command.Sneak && PlayerPrefs.HasKey("jam.sneakKey"))
-                fallback = "<Keyboard>/" + "cvxq"[Mathf.Clamp(PlayerPrefs.GetInt("jam.sneakKey"), 0, 3)];
-            return PlayerPrefs.GetString(Pref(id), fallback);
+            if (id == Command.Sneak && GamePrefs.HasKey("jam.sneakKey"))
+                fallback = "<Keyboard>/" + "cvxq"[Mathf.Clamp(GamePrefs.GetInt("jam.sneakKey"), 0, 3)];
+            return GamePrefs.GetString(Pref(id), fallback);
         }
 
         static InputAction Action(Command id)
@@ -98,9 +98,9 @@ namespace Jam
                     string.Equals(path, Path(conflict), StringComparison.OrdinalIgnoreCase)) return false;
             }
             conflict = id;
-            PlayerPrefs.SetString(Pref(id), path);
+            GamePrefs.SetString(Pref(id), path);
             UpdateBinding(id);
-            PlayerPrefs.Save();
+            GamePrefs.Save();
             return true;
         }
 
@@ -121,13 +121,13 @@ namespace Jam
 
         public static void RestoreDefaults()
         {
-            PlayerPrefs.DeleteKey("jam.sneakKey");
+            GamePrefs.DeleteKey("jam.sneakKey");
             for (int i = 0; i < Bindings.Length; i++)
             {
-                PlayerPrefs.DeleteKey(Pref((Command)i));
+                GamePrefs.DeleteKey(Pref((Command)i));
                 UpdateBinding((Command)i);
             }
-            PlayerPrefs.Save();
+            GamePrefs.Save();
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
