@@ -26,6 +26,9 @@ namespace Jam.EditorTools
         [MenuItem("Tools/Jam/Build Windows")]
         public static void BuildWindows() => Build(BuildTarget.StandaloneWindows64);
 
+        [MenuItem("Tools/Jam/Build KamaDev Windows")]
+        public static void BuildExhibition() => Build(BuildTarget.StandaloneWindows64, exhibition: true);
+
         [MenuItem("Tools/Jam/Build Both (WebGL + Windows)")]
         public static void BuildBoth()
         {
@@ -33,11 +36,11 @@ namespace Jam.EditorTools
             if (Build(BuildTarget.StandaloneWindows64)) Build(BuildTarget.WebGL);
         }
 
-        static bool Build(BuildTarget target)
+        static bool Build(BuildTarget target, bool exhibition = false)
         {
             bool web = target == BuildTarget.WebGL;
             string label = web ? "WebGL" : "Windows";
-            string outputRoot = "Builds/PostJam/" + DateTime.Now.ToString("yyyyMMdd-HHmmss-fff");
+            string outputRoot = (exhibition ? "Builds/KamaDev/" : "Builds/PostJam/") + DateTime.Now.ToString("yyyyMMdd-HHmmss-fff");
             string dir = outputRoot + "/" + label;
             string location = web ? dir : dir + "/Vyderzhka.exe";
             var group = BuildPipeline.GetBuildTargetGroup(target);
@@ -86,7 +89,13 @@ namespace Jam.EditorTools
                              .OrderByDescending(x => x.size).Take(25))
                     sb.AppendLine($"   {a.size / 1048576.0,7:F2} МБ  {a.path}");
 
-                string zip = $"{outputRoot}/Vyderzhka_{label}.zip";
+                if (exhibition)
+                {
+                    const string start = "@echo off\r\nstart \"\" \"%~dp0Vyderzhka.exe\" -exhibition";
+                    File.WriteAllText(Path.Combine(dir, "Start_KamaDev.cmd"), start + "\r\n", Encoding.ASCII);
+                    File.WriteAllText(Path.Combine(dir, "Start_KamaDev_Classic.cmd"), start + " -classic-darkroom\r\n", Encoding.ASCII);
+                }
+                string zip = exhibition ? $"{outputRoot}/Vyderzhka_KamaDev.zip" : $"{outputRoot}/Vyderzhka_{label}.zip";
                 ZipFile.CreateFromDirectory(dir, zip, System.IO.Compression.CompressionLevel.Optimal, false);
                 sb.AppendLine($"\nАрхив для заливки: {Path.GetFullPath(zip)} ({new FileInfo(zip).Length / 1048576.0:F1} МБ)");
             }

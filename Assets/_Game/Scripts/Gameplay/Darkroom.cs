@@ -99,7 +99,10 @@ namespace Jam.Gameplay
 
         void Start()
         {
-            if (interactiveTray && !Environment.GetCommandLineArgs().Contains("-classic-darkroom"))
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+            if (Environment.GetCommandLineArgs().Contains("-classic-darkroom")) interactiveTray = false;
+#endif
+            if (interactiveTray)
             {
                 var tray = GameObject.Find("DR_podnos2_Cube.003");
                 if (tray) _tray = tray.GetComponent<Renderer>();

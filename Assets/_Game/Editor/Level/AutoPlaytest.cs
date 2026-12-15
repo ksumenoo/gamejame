@@ -630,9 +630,12 @@ namespace Jam.EditorTools
             yield return Sec(0.5f);
             Check("верстак принимает пластину", room.CanInteract(inter));
             room.Interact(inter);
-            yield return Sec(3f);
-            Check("проявка сохраняет пластину до зачёта", room.Busy && inv.Count == 1 && fpc.InputLocked);
-            yield return CapturePrint("05a_tray");
+            if (room.interactiveTray)
+            {
+                yield return Sec(3f);
+                Check("проявка сохраняет пластину до зачёта", room.Busy && inv.Count == 1 && fpc.InputLocked);
+                yield return CapturePrint("05a_tray");
+            }
             yield return Wait(() => zero && zero.Current == PastScene.State.Developed, 27f, "нулевая сцена проявлена");
             yield return Sec(1.8f);
             yield return CapturePrint("05b_zero_developed_viewer");
