@@ -3,6 +3,7 @@ using Jam.Player;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 
 namespace Jam.UI
 {
@@ -52,38 +53,36 @@ namespace Jam.UI
             MenuUI.LeftShade(root, 0.6f, 0.6f);
 
             _main = MenuUI.Column(root, "Main", 150f, 260f);
-            MenuUI.Label(_main, "Пауза", 80, MenuUI.Paper, MenuUI.Bold, 120f);
+            MenuUI.Label(_main, GameLanguage.Get("Пауза"), 80, MenuUI.Paper, MenuUI.Bold, 120f);
             MenuUI.Spacer(_main, 40f);
-            MenuUI.Button(_main, "Продолжить", 48, Close);
-            MenuUI.Button(_main, "Настройки", 48, () => Show(_settings));
-            MenuUI.Button(_main, "Помощь", 48, OpenHelp);
-            if (GameSession.HasMenu) MenuUI.Button(_main, "В меню", 48, GameSession.ReturnToMenu);
+            MenuUI.Button(_main, GameLanguage.Get("Продолжить"), 48, Close);
+            MenuUI.Button(_main, GameLanguage.Get("Настройки"), 48, () => Show(_settings));
+            MenuUI.Button(_main, GameLanguage.Get("Помощь"), 48, OpenHelp);
+            if (GameSession.HasMenu) MenuUI.Button(_main, GameLanguage.Get("В меню"), 48, GameSession.ReturnToMenu);
 
             _settings = MenuUI.Settings(root, 150f, 260f, () => Show(_main));
             SetVisible(false);
         }
 
-        bool _helpGhost;
+
 
         /// <summary>Помощь собирается при открытии: во втором акте — правила призрака, в первом — фотографа.</summary>
         void OpenHelp()
         {
             bool ghost = Candelabra.GhostMode;
-            if (!_help || _helpGhost != ghost)
-            {
-                if (_help) Destroy(_help.gameObject);
-                _helpGhost = ghost;
-                _help = MenuUI.Stretch(MenuUI.Rect("Help", _canvas.transform));
-                var howTo = MenuUI.Column(_help, "HowTo", 150f, 470f, 900f);
-                MenuUI.Label(howTo, "Помощь", 64, MenuUI.Paper, MenuUI.Bold, 100f);
-                MenuUI.Label(howTo, "Как играть", 38, MenuUI.Red, MenuUI.Bold, 56f);
-                MenuUI.Paragraph(howTo, ghost ? MainMenu.GhostHelpText : MainMenu.HelpText, 26, 900f);
-                MenuUI.Spacer(howTo, 16f);
-                MenuUI.Button(howTo, "Назад", 44, () => Show(_main));
-                var keys = MenuUI.Column(_help, "Controls", 1150f, 370f, 650f);
-                MenuUI.Label(keys, "Управление", 38, MenuUI.Red, MenuUI.Bold, 56f);
-                MenuUI.Paragraph(keys, MainMenu.ControlsText, 26, 650f).lineSpacing = 1.35f;
-            }
+            if (_help) Destroy(_help.gameObject);
+            _help = MenuUI.Stretch(MenuUI.Rect("Help", _canvas.transform));
+            var howTo = MenuUI.Column(_help, "HowTo", 150f, 470f, 900f);
+            MenuUI.Label(howTo, GameLanguage.Get("Помощь"), 64, MenuUI.Paper, MenuUI.Bold, 100f);
+            MenuUI.Label(howTo, GameLanguage.Get("Как играть"), 38, MenuUI.Red, MenuUI.Bold, 56f);
+            MenuUI.Paragraph(howTo, ghost ? MainMenu.GhostHelpText : MainMenu.HelpText, 26, 900f);
+            MenuUI.Spacer(howTo, 16f);
+            MenuUI.Button(howTo, GameLanguage.Get("Назад"), 44, () => Show(_main));
+            var keys = MenuUI.Column(_help, "Controls", 1150f, 370f, 650f);
+            MenuUI.Label(keys, GameLanguage.Get("Управление"), 38, MenuUI.Red, MenuUI.Bold, 56f);
+            var controlsText = MenuUI.Paragraph(keys, MainMenu.ControlsText, 26, 650f);
+            controlsText.lineSpacing = 1.35f;
+
             Show(_help);
         }
 
@@ -95,23 +94,24 @@ namespace Jam.UI
         void Update()
         {
             if (!_player) { _player = FindAnyObjectByType<FirstPersonController>(); if (!_player) return; }
-            var kb = Keyboard.current;
+            if (BindingMenu.ConsumesInput) return;
             bool locked = Cursor.lockState == CursorLockMode.Locked;
 
             if (IsOpen)
             {
-                bool back = kb != null && (kb.tabKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame);
+                bool back = GameControls.Pressed(Command.Pause) || GameControls.Pressed(Command.Back);
                 if (back && Time.unscaledTime - _openedAt > 0.25f)
                 {
+                    if (GameControls.Pressed(Command.Back) && BindingMenu.BackFrom(_settings)) return;
                     bool sub = (_settings && _settings.gameObject.activeSelf) || (_help && _help.gameObject.activeSelf);
-                    if (sub && !kb.tabKey.wasPressedThisFrame) Show(_main);
+                    if (sub && !GameControls.Pressed(Command.Pause)) Show(_main);
                     else Close();
                 }
             }
             else if (!_player.InputLocked)
             {
                 bool lostCursor = _wasLocked && !locked;   // Esc в браузере, alt-tab, другая вкладка
-                bool pressedP = kb != null && kb.tabKey.wasPressedThisFrame;
+                bool pressedP = GameControls.Pressed(Command.Pause);
                 if (lostCursor || pressedP) Open();
             }
             _wasLocked = locked;

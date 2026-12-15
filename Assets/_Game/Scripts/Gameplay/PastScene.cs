@@ -105,7 +105,16 @@ namespace Jam.Gameplay
         /// <summary>Эта пластина — кадр этой сцены?</summary>
         public bool Matches(Plate plate)
         {
-            if (plate == null || Current != State.Visible || !ConditionsMet) return false;
+            if (plate == null || Current != State.Visible || !ConditionsMet || !MatchesView(plate)) return false;
+            if (requireMargaretSharp)
+            {
+                if (!margaret || !plate.TryGetReading(margaret, out var r) || !r.IsSharp) return false;
+            }
+            return true;
+        }
+
+        internal bool MatchesView(Plate plate)
+        {
             if (viewPoint)
             {
                 Vector2 a = new(plate.Position.x, plate.Position.z);
@@ -114,10 +123,6 @@ namespace Jam.Gameplay
                 Vector2 f1 = new Vector2(plate.Forward.x, plate.Forward.z).normalized;
                 Vector2 f2 = new Vector2(viewPoint.forward.x, viewPoint.forward.z).normalized;
                 if (Vector2.Angle(f1, f2) > matchAngle) return false;
-            }
-            if (requireMargaretSharp)
-            {
-                if (!margaret || !plate.TryGetReading(margaret, out var r) || !r.IsSharp) return false;
             }
             return true;
         }

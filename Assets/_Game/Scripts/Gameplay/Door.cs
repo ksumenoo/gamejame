@@ -45,8 +45,8 @@ namespace Jam.Gameplay
         float _ghostHold;
 
         public string Prompt => GhostMode
-            ? (_ghost ? $"…{Mathf.RoundToInt(_ghostHold / ghostHoldSeconds * 100f)}%" : (IsOpen ? "Хлопнуть дверью (держать E)" : "Толкнуть дверь (держать E)"))
-            : (IsOpen ? "Закрыть" : "Открыть");
+            ? (_ghost ? $"…{Mathf.RoundToInt(_ghostHold / ghostHoldSeconds * 100f)}%" : (IsOpen ? GameLanguage.Get("Хлопнуть дверью (держать E)") : GameLanguage.Get("Толкнуть дверь (держать E)")))
+            : (IsOpen ? GameLanguage.Get("Закрыть") : GameLanguage.Get("Открыть"));
         public bool CanInteract(Interactor who) => !_moving && (!GhostMode || !_ghost);
 
         void Update()

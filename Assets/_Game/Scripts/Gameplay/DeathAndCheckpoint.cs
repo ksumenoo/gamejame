@@ -95,9 +95,6 @@ namespace Jam.Gameplay
                 if (inventory) inventory.DropAll();
                 Teleport(_cpPos, _cpRot);
                 if (margaret && player) margaret.Calm(graceAfterRespawn, player.transform.position);
-                // после смерти — немного магния, чтобы было чем отбиться (не больше максимума)
-                var flash = FindAnyObjectByType<MagnesiumFlash>();
-                if (flash) flash.AddCharges(flash.chargesPerDeath);
                 var portable = FindAnyObjectByType<PortableCamera>();
                 if (portable) portable.ReturnToPlayer();
 

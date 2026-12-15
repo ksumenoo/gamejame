@@ -33,7 +33,7 @@ namespace Jam.Player
         [Tooltip("Свеча сама загорается снова, когда Маргарет дальше warnDistance столько секунд. Искать канделябр не нужно.")]
         public float autoRelightDelay = 3.5f;
         [Tooltip("Мысль, когда свеча погасла впервые.")]
-        public string thoughtOut = "Огонь клонился к ней… и умер. Нужен другой огонь.";
+        public string thoughtOut = "Пламя гаснет, когда она рядом.";
 
         [Header("Звук (необязательно)")]
         public AudioSource audioSource;
@@ -50,10 +50,15 @@ namespace Jam.Player
         Vector3 _flameScale;
         Quaternion _flameRot;
         Vector3 _flamePos;
-        int _outCount;
+        bool _warned;
 
         /// <summary>0 — Маргарет далеко, 1 — вот-вот погаснет.</summary>
-        float Near => margaret ? Mathf.InverseLerp(warnDistance, extinguishDistance, margaret.DistanceToPlayer) : 0f;
+        bool ThreatActive => margaret && margaret.isActiveAndEnabled && !margaret.Companion &&
+            margaret.Aggression > 0 && margaret.Current != MargaretAI.State.Stunned;
+
+        float Near => !ThreatActive ? 0f : Mathf.Max(
+            margaret.Current == MargaretAI.State.Chase ? 0.75f : 0f,
+            Mathf.InverseLerp(warnDistance, extinguishDistance, margaret.DistanceToPlayer));
 
         void Awake()
         {
@@ -82,25 +87,31 @@ namespace Jam.Player
 
         void LateUpdate()
         {
-            // огонёк дышит вместе со светом
-            if (flameVisual && IsLit)
-                flameVisual.transform.localScale = _flameScale * Mathf.Clamp(_light.intensity / baseIntensity, 0.35f, 1.25f);
-            // огонёк больше не клонится к Маргарет: свеча — просто свет и тихий знак опасности (гаснет рядом с ней),
-            // а не механика, за которой надо следить
-
+            float near = Near;
+            _light.color = Color.Lerp(color, new Color(0.58f, 0.76f, 1f), near);
+            if (!flameVisual || !IsLit) return;
+            float pulse = Mathf.Clamp(_light.intensity / Mathf.Max(0.01f, baseIntensity), 0.55f, 1.25f);
+            flameVisual.transform.localScale = _flameScale * pulse;
+            if (near > 0f) LeanTowardMargaret();
+            else flameVisual.transform.SetLocalPositionAndRotation(_flamePos, _flameRot);
         }
 
         float _calmFor;
 
         void Update()
         {
-            if (IsLit && margaret && margaret.DistanceToPlayer < extinguishDistance)
+            if (!_warned && IsLit && Near > 0.35f && PlateCounterUI.Instance)
+            {
+                _warned = true;
+                PlateCounterUI.Instance.ShowHint(GameLanguage.Get("Пламя дрожит. Маргарет рядом."));
+            }
+            if (IsLit && ThreatActive && margaret.DistanceToPlayer < extinguishDistance)
                 Extinguish();
 
             // она ушла — огонёк возвращается сам: свеча показывает опасность, а не превращается в задачу
             if (!IsLit)
             {
-                bool calm = !margaret || !margaret.isActiveAndEnabled || margaret.DistanceToPlayer > warnDistance;
+                bool calm = Near <= 0f;
                 _calmFor = calm ? _calmFor + Time.deltaTime : 0f;
                 if (_calmFor >= autoRelightDelay) { _calmFor = 0f; Relight(); }
             }
@@ -164,8 +175,8 @@ namespace Jam.Player
             if (!IsLit) return;
             // чем ближе Маргарет, тем тусклее и нервнее пламя
             float near = Near;
-            float target = baseIntensity * (1f - 0.55f * near) * UnityEngine.Random.Range(0.75f - 0.4f * near, 1.1f);
-            _flicker = _light.DOIntensity(target, UnityEngine.Random.Range(0.06f, 0.2f) * (1f - 0.7f * near))
+            float target = baseIntensity * (1f - 0.45f * near) * UnityEngine.Random.Range(0.93f - 0.5f * near, 1.05f);
+            _flicker = _light.DOIntensity(target, UnityEngine.Random.Range(0.13f, 0.32f) * (1f - 0.67f * near))
                 .SetEase(Ease.InOutSine)
                 .SetLink(gameObject)
                 .OnComplete(Flicker);

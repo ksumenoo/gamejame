@@ -10,27 +10,49 @@ using Jam.Interaction;
 using Jam.Player;
 using UnityEngine.SceneManagement;
 using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 
 namespace Jam.EditorTools
 {
     /// <summary>
     /// Автопрогон пунктов 4–8 из «Проверок перед билдом» без беготни мышью:
-    /// обскура в проявочной → нулевая сцена → сцены 1–4 → смерть → акт 2.
+        /// обскура в проявочной → нулевая сцена → сцены 1–4 → смерть → сцены 5–6 → акт 2.
     /// Всё делается через те же методы, что вызывает игрок (Interact, PlaceAt, TryPickUp), Маргарет на время прогона успокоена.
     /// Отчёт и снимки Game view — в Temp/Playtest (в проект и git не попадают).
     /// </summary>
     public static class AutoPlaytest
     {
-        const string OutDir = "Temp/Playtest";
+        const string ReportRoot = "Temp/Playtest";
         const string PendingKey = "Jam.AutoPlaytest.Pending";
 
         static IEnumerator _run;
         static object _wait;
         static readonly StringBuilder Log = new();
         static int _ok, _fail;
+        static string _outDir;
+        static bool _previousBackground;
 
         const string ModeKey = "Jam.AutoPlaytest.SaveMode";
+        const string BatchKey = "Jam.AutoPlaytest.Batch";
+        const string ExitCodeKey = "Jam.AutoPlaytest.ExitCode";
+
+        public static void RunSaveFromCommandLine() => LaunchFromCommandLine(true);
+        public static void RunGameFromCommandLine() => LaunchFromCommandLine(false);
+
+        static void LaunchFromCommandLine(bool saveMode)
+        {
+            if (!Application.isBatchMode)
+                throw new InvalidOperationException("Start this command with -batchmode and without -quit.");
+            EditorSceneManager.OpenScene("Assets/Scenes/Game.unity");
+            if (!CanLaunch())
+                throw new InvalidOperationException("Cannot start the gameplay scene in Play Mode.");
+            SessionState.SetBool(BatchKey, true);
+            SessionState.SetInt(ExitCodeKey, 1);
+            Launch(saveMode);
+        }
 
         [MenuItem("Tools/Jam/Debug/Auto Playtest (checks 4-8)")]
         static void Launch() => Launch(false);
@@ -38,10 +60,16 @@ namespace Jam.EditorTools
         [MenuItem("Tools/Jam/Debug/Auto Playtest (save + continue)")]
         static void LaunchSave() => Launch(true);
 
+        [MenuItem("Tools/Jam/Debug/Auto Playtest (checks 4-8)", true)]
+        [MenuItem("Tools/Jam/Debug/Auto Playtest (save + continue)", true)]
+        static bool CanLaunch() => !EditorApplication.isPlayingOrWillChangePlaymode &&
+            SceneManager.GetActiveScene().name == GameSession.GameScene;
+
         static void Launch(bool saveMode)
         {
+            if (!CanLaunch()) return;
             SessionState.SetBool(ModeKey, saveMode);
-            if (EditorApplication.isPlaying) { Begin(); return; }
+            SaveGame.UsePlaytestSlot(true);
             SessionState.SetBool(PendingKey, true);
             EditorApplication.isPlaying = true;
         }
@@ -61,14 +89,29 @@ namespace Jam.EditorTools
                 Begin();
             }
             if (s == PlayModeStateChange.ExitingPlayMode && _run != null) Finish("прогон прерван выходом из Play");
+            if (s == PlayModeStateChange.EnteredEditMode)
+            {
+                SessionState.EraseBool(PendingKey);
+                if (SessionState.GetBool(BatchKey, false))
+                {
+                    int exitCode = SessionState.GetInt(ExitCodeKey, 1);
+                    SessionState.EraseBool(BatchKey);
+                    SessionState.EraseInt(ExitCodeKey);
+                    EditorApplication.delayCall += () => EditorApplication.Exit(exitCode);
+                }
+                SaveGame.UsePlaytestSlot(false);
+            }
         }
 
         static void Begin()
         {
-            Directory.CreateDirectory(OutDir);
-            foreach (var f in Directory.GetFiles(OutDir)) File.Delete(f);
+            _outDir = Path.Combine(ReportRoot, DateTime.Now.ToString("yyyyMMdd-HHmmss-fff"));
+            Directory.CreateDirectory(_outDir);
+            SaveGame.Clear(); // очищаем только тестовое сохранение
             Log.Clear();
             _ok = _fail = 0;
+            _previousBackground = Application.runInBackground;
+            Application.runInBackground = true;
             _run = SessionState.GetBool(ModeKey, false) ? RunSave() : Run();
             _wait = null;
             EditorApplication.update -= Tick;
@@ -80,25 +123,42 @@ namespace Jam.EditorTools
 
         sealed class Until
         {
-            public Func<bool> cond; public float deadline; public string what; public float started;
+            public Func<bool> cond; public double deadline; public string what; public double started;
         }
 
-        static object Sec(float s) => Time.time + s;
-        static object Wait(Func<bool> cond, float timeout, string what) => new Until { cond = cond, deadline = Time.time + timeout, what = what, started = Time.time };
+        sealed class Delay
+        {
+            public float target;
+            public double deadline;
+        }
+
+        static object Sec(float s) => new Delay { target = Time.time + s, deadline = EditorApplication.timeSinceStartup + 45d + s };
+        static object Wait(Func<bool> cond, float timeout, string what)
+        {
+            double now = EditorApplication.timeSinceStartup;
+            return new Until { cond = cond, deadline = now + timeout, what = what, started = now };
+        }
 
         static void Tick()
         {
             if (_run == null) return;
             if (!EditorApplication.isPlaying) { Finish("Play остановлен"); return; }
+            EditorApplication.QueuePlayerLoopUpdate();
             try
             {
-                if (_wait is float t && Time.time < t) return;
+                double now = EditorApplication.timeSinceStartup;
+                if (_wait is double captureTime && now < captureTime) return;
+                if (_wait is Delay delay && Time.time < delay.target)
+                {
+                    if (now < delay.deadline) return;
+                    throw new TimeoutException("Игровое время остановилось.");
+                }
                 if (_wait is Until u)
                 {
                     bool done;
                     try { done = u.cond(); } catch (Exception e) { done = false; Note("ошибка в условии «" + u.what + "»: " + e.Message); }
-                    if (!done && Time.time < u.deadline) return;
-                    Check(u.what, done, $"{Time.time - u.started:F1} с");
+                    if (!done && now < u.deadline) return;
+                    Check(u.what, done, $"{now - u.started:F1} с");
                 }
                 _wait = null;
                 if (!_run.MoveNext()) { Finish("готово"); return; }
@@ -106,6 +166,7 @@ namespace Jam.EditorTools
             }
             catch (Exception e)
             {
+                _fail++;
                 Note("ИСКЛЮЧЕНИЕ: " + e);
                 Finish("упал с исключением");
             }
@@ -114,11 +175,17 @@ namespace Jam.EditorTools
         static void Finish(string why)
         {
             EditorApplication.update -= Tick;
+            (_run as IDisposable)?.Dispose();
             _run = null;
+            Application.runInBackground = _previousBackground;
             Log.Insert(0, $"Автопрогон: {why}. OK {_ok}, FAIL {_fail}\n\n");
-            Directory.CreateDirectory(OutDir);
-            File.WriteAllText($"{OutDir}/report.txt", Log.ToString(), Encoding.UTF8);
-            Debug.Log($"[Playtest] {why}. OK {_ok}, FAIL {_fail}. Отчёт: {Path.GetFullPath(OutDir)}/report.txt");
+            File.WriteAllText(Path.Combine(_outDir, "report.txt"), Log.ToString(), Encoding.UTF8);
+            Debug.Log($"[Playtest] {why}. OK {_ok}, FAIL {_fail}. Отчёт: {Path.GetFullPath(_outDir)}/report.txt");
+            if (SessionState.GetBool(BatchKey, false))
+            {
+                SessionState.SetInt(ExitCodeKey, why == "готово" && _ok > 0 && _fail == 0 ? 0 : 1);
+                EditorApplication.isPlaying = false;
+            }
         }
 
         static void Section(string s) { Log.AppendLine(); Log.AppendLine("## " + s); }
@@ -130,7 +197,7 @@ namespace Jam.EditorTools
         }
         static void Shot(string name)
         {
-            ScreenCapture.CaptureScreenshot(Path.GetFullPath($"{OutDir}/{name}.png"), 2);
+            ScreenCapture.CaptureScreenshot(Path.GetFullPath(Path.Combine(_outDir, name + ".png")), 2);
             Note("снимок " + name);
         }
 
@@ -206,8 +273,13 @@ namespace Jam.EditorTools
             yield return Sec(0.5f);
             station.Interact(inter);
             yield return Wait(() => station.Current == CameraStation.State.PlateReady, 45f, $"сцена {s.index}: снята");
-            station.Interact(inter);
-            portable.TryPickUp();
+            if (s.index == 0)
+                Check("F забирает учебную камеру вместе с пластиной", portable.TryPickUp() && portable.IsCarried && portable.inventory.Count == 1);
+            else
+            {
+                station.Interact(inter);
+                portable.TryPickUp();
+            }
             Teleport(fpc, room.standPoint.position, room.standPoint.forward);
             Calm();
             yield return Sec(0.3f);
@@ -220,13 +292,12 @@ namespace Jam.EditorTools
 
         static IEnumerator RunSave()
         {
-            SaveGame.Clear(); // прогон начинает с чистого листа (сохранение в редакторе — то же, что у тестов)
             yield return Sec(1.5f);
             Section("Сохранение");
             var intro = Find<IntroLetter>();
-            if (intro) SetField(intro, "_skipped", true);
             var fpc = Find<FirstPersonController>();
-            yield return Wait(() => !fpc.InputLocked, 25f, "письмо закрылось");
+            yield return Wait(() => SkipIntro(intro, fpc), 30f, "письмо закрылось");
+            if (!fpc || fpc.InputLocked) yield break;
             Check("до первой проявки сохранения нет", !SaveGame.HasSave);
             var gear = Find<GearPickup>();
             if (gear) gear.Interact(Find<Interactor>());
@@ -234,20 +305,27 @@ namespace Jam.EditorTools
             var story = StoryDirector.Instance;
             var zero = story.scenes.First(x => x && x.index == 0);
             var e = ShootAndDevelop(zero, false); while (e.MoveNext()) yield return e.Current;
+            var flash = Find<MagnesiumFlash>();
+            if (flash) flash.AddCharges(-2);
             var s1 = story.scenes.First(x => x && x.index == 1);
             e = ShootAndDevelop(s1, true); while (e.MoveNext()) yield return e.Current;
             Check("после проявки игра сохранилась", SaveGame.HasSave);
+            if (!SaveGame.HasSave || s1.Current != PastScene.State.Developed) yield break;
             int charges = Find<MagnesiumFlash>() ? Find<MagnesiumFlash>().Charges : -1;
 
             Section("Выход в меню → «Продолжить»");
             GameSession.ReturnToMenu();
             yield return Wait(() => SceneManager.GetActiveScene().name == GameSession.MenuScene, 15f, "открылось меню");
             yield return Sec(2.5f);
-            var contText = UnityEngine.Object.FindObjectsByType<UnityEngine.UI.Text>(FindObjectsSortMode.None).FirstOrDefault(t => t.text == "Продолжить");
+            var graphicsCheck = CheckGraphicsSettings();
+            using ((IDisposable)graphicsCheck)
+                while (graphicsCheck.MoveNext()) yield return graphicsCheck.Current;
+            var contText = UnityEngine.Object.FindObjectsByType<UnityEngine.UI.Text>(FindObjectsSortMode.None).FirstOrDefault(t => t.text == GameLanguage.Get("Продолжить"));
             var cont = contText ? contText.GetComponent<UnityEngine.UI.Button>() : null;
             Check("в меню «Продолжить» активно", cont && cont.interactable);
+            if (!cont || !cont.interactable) yield break;
             Shot("09a_menu");
-            GameSession.ContinueGame();
+            cont.onClick.Invoke();
             yield return Wait(() => SceneManager.GetActiveScene().name == GameSession.GameScene && Find<FirstPersonController>(), 20f, "загрузилась игра");
             yield return Sec(2.5f);
 
@@ -265,8 +343,15 @@ namespace Jam.EditorTools
             Check("снимок в альбоме", album && album.LastDeveloped);
             Check("камера своя: в руках и не заперта", portable && portable.IsCarried && !portable.PickupLocked);
             if (room) Check("игрок у верстака", Vector3.Distance(fpc.transform.position, room.standPoint.position) < 1.5f);
-            var flash = Find<MagnesiumFlash>();
+            flash = Find<MagnesiumFlash>();
             if (flash && charges >= 0) Check("магний как был", flash.Charges == charges, $"{charges} → {flash.Charges}");
+            Check("сюжетный счёт после загрузки — 1 из 6", story && story.DevelopedStoryShots == 1 && story.StoryShotTotal == 6);
+            var mark = UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsInactive.Include)
+                .FirstOrDefault(t => t.name == "TripodMarks_01");
+            Check("метка зачтённого кадра скрыта после загрузки", mark && !mark.gameObject.activeSelf);
+            var albumCheck = CheckPocketAlbum(album, fpc);
+            using ((IDisposable)albumCheck)
+                while (albumCheck.MoveNext()) yield return albumCheck.Current;
             Shot("09b_continued");
 
             Section("Проявка после «Продолжить» сохраняется дальше");
@@ -275,7 +360,177 @@ namespace Jam.EditorTools
             Check("после новой проявки — 3 сцены", story.DevelopedCount == 3);
         }
 
+        static IEnumerator CheckGraphicsSettings()
+        {
+            Section("Предпросмотр настроек");
+            UnityEngine.UI.Button FindButton(string caption) =>
+                UnityEngine.Object.FindObjectsByType<UnityEngine.UI.Button>()
+                    .FirstOrDefault(b => b.GetComponent<UnityEngine.UI.Text>() is { } t && t.text == GameLanguage.Get(caption));
+            var settings = FindButton("Настройки");
+            var art = GameObject.Find("Art")?.GetComponent<UnityEngine.UI.RawImage>();
+            if (!settings || !art)
+            {
+                Check("главное меню содержит кнопку настроек и 2D-фон", false);
+                yield break;
+            }
+
+            var image = art.texture;
+            var usualMaterial = art.material;
+            const string BrightnessKey = "jam.brightness", RetroKey = "jam.smooth";
+            bool hadBrightness = PlayerPrefs.HasKey(BrightnessKey), hadRetro = PlayerPrefs.HasKey(RetroKey);
+            float oldBrightness = GameSettings.Brightness;
+            bool oldSmooth = GameSettings.Smooth;
+            settings.onClick.Invoke();
+            try
+            {
+                var sliders = UnityEngine.Object.FindObjectsByType<UnityEngine.UI.Slider>();
+                var brightness = sliders.FirstOrDefault(s => s.transform.parent.name.StartsWith("Row_" + GameLanguage.Get("Яркость")));
+                var smooth = UnityEngine.Object.FindObjectsByType<UnityEngine.UI.Button>().FirstOrDefault(b => b.name == "Smoothing");
+                Check("предпросмотр обрабатывает исходное 2D-изображение", art.texture == image && art.material.shader.name == "Jam/LowResOutput");
+                if (!brightness || !smooth)
+                {
+                    Check("доступны яркость и сглаживание", false);
+                    yield break;
+                }
+                brightness.value = brightness.minValue;
+                if (!GameSettings.Smooth) smooth.onClick.Invoke();
+                Check("ползунки применяют низкую яркость и выключают рябь",
+                    Mathf.Approximately(Shader.GetGlobalFloat("_JamBrightness"), 0.6f) &&
+                    Mathf.Approximately(art.material.GetFloat("_Dither"), 0f));
+                Shot("09_settings_min");
+                yield return Sec(0.5f);
+                brightness.value = brightness.maxValue;
+                if (GameSettings.Smooth) smooth.onClick.Invoke();
+                Check("ползунки применяют высокую яркость и включают рябь",
+                    Mathf.Approximately(Shader.GetGlobalFloat("_JamBrightness"), 1.8f) &&
+                    Mathf.Approximately(art.material.GetFloat("_Dither"), 0.35f));
+                Shot("09_settings_max");
+                yield return Sec(0.5f);
+                CheckTextVisibility();
+            }
+            finally
+            {
+                GameSettings.SetBrightness(oldBrightness);
+                GameSettings.SetSmooth(oldSmooth);
+                if (!hadBrightness) PlayerPrefs.DeleteKey(BrightnessKey);
+                if (!hadRetro) PlayerPrefs.DeleteKey(RetroKey);
+                FindButton("Назад")?.onClick.Invoke();
+                Check("из настроек вернулись к обычному 2D-фону", art && art.texture == image && art.material == usualMaterial);
+            }
+        }
+
+        static void CheckTextVisibility()
+        {
+            bool oldText = GameSettings.ShowText, oldHints = GameSettings.ShowHints;
+            bool hadText = PlayerPrefs.HasKey("jam.showText"), hadHints = PlayerPrefs.HasKey("jam.showHints");
+            var sample = new GameObject("VisibilityCheck", typeof(RectTransform), typeof(UnityEngine.UI.Text));
+            bool Visible(bool hint)
+            {
+                GameTextVisibility.Track(sample.GetComponent<UnityEngine.UI.Text>(), hint);
+                using var mesh = new UnityEngine.UI.VertexHelper();
+                mesh.AddVert(UIVertex.simpleVert);
+                sample.GetComponent<GameTextVisibility>().ModifyMesh(mesh);
+                return mesh.currentVertCount > 0;
+            }
+            try
+            {
+                GameSettings.SetShowText(true);
+                GameSettings.SetShowHints(false);
+                Check("без подсказок сюжетный текст виден", Visible(false) && !Visible(true));
+                GameSettings.SetShowText(false);
+                GameSettings.SetShowHints(true);
+                Check("скрытие текста действует и на включённые подсказки", !Visible(false) && !Visible(true));
+                GameSettings.SetShowText(true);
+                Check("обе категории текста возвращаются", Visible(false) && Visible(true));
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(sample);
+                GameSettings.SetShowText(oldText);
+                GameSettings.SetShowHints(oldHints);
+                if (!hadText) PlayerPrefs.DeleteKey("jam.showText");
+                if (!hadHints) PlayerPrefs.DeleteKey("jam.showHints");
+                PlayerPrefs.Save();
+            }
+        }
+
+        static IEnumerator CheckPocketAlbum(FamilyAlbum album, FirstPersonController player)
+        {
+            var pocket = album ? album.GetComponent("PocketAlbum") : null;
+            Check("карманный альбом загружен", pocket);
+            if (!pocket) yield break;
+
+            const BindingFlags fields = BindingFlags.Instance | BindingFlags.NonPublic;
+            var type = pocket.GetType();
+            var page = type.GetField("_page", fields);
+            var opened = type.GetField("_open", fields);
+            var reference = type.GetField("_reference", fields);
+            var photo = type.GetField("_photograph", fields);
+            var settings = InputSystem.settings;
+            var previousBackground = settings.backgroundBehavior;
+            var previousRouting = settings.editorInputBehaviorInPlayMode;
+            Keyboard keyboard = null;
+            var oldAlbum = GameControls.Path(Command.Album);
+            var oldPrevious = GameControls.Path(Command.Previous);
+            bool hadAlbum = PlayerPrefs.HasKey("jam.binding.Album");
+            bool hadPrevious = PlayerPrefs.HasKey("jam.binding.Previous");
+            try
+            {
+                settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+                settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+                keyboard = InputSystem.AddDevice<Keyboard>();
+                if (!GameControls.Assign(Command.Album, "<Keyboard>/f10", out _) ||
+                    !GameControls.Assign(Command.Previous, "<Keyboard>/f7", out _))
+                {
+                    Check("выбраны свободные тестовые клавиши альбома", false);
+                    yield break;
+                }
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.F10));
+                yield return Wait(() => (bool)opened.GetValue(pocket), 5f, "назначенная F10 открывает карманный альбом");
+                bool isOpen = (bool)opened.GetValue(pocket);
+                Check("карманный альбом открывается и ставит игру на паузу", isOpen && Time.timeScale == 0f);
+                if (!isOpen) yield break;
+                var expected = album.LastDeveloped;
+                var referenceImage = (UnityEngine.UI.RawImage)reference.GetValue(pocket);
+                var photoImage = (UnityEngine.UI.RawImage)photo.GetValue(pocket);
+                Check("разворот показывает образец и восстановленный кадр", referenceImage.texture && expected && photoImage.texture == expected);
+                Shot("09b_album_restored");
+                yield return EditorApplication.timeSinceStartup + 0.35d;
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.F7));
+                yield return Wait(() => (int)page.GetValue(pocket) == 0, 5f, "назначенная F7 листает к учебному снимку");
+                Check("учебный снимок восстановился отдельно", !referenceImage.enabled && photoImage.texture && photoImage.texture != expected);
+                page.SetValue(pocket, 5);
+                Call(pocket, "DrawPage");
+                Check("ракурс пятого кадра скрыт до первых четырёх", !referenceImage.enabled && !photoImage.enabled);
+                Shot("09c_album_locked");
+                yield return EditorApplication.timeSinceStartup + 0.35d;
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.F10));
+                yield return Wait(() => !(bool)opened.GetValue(pocket), 5f, "назначенная F10 закрывает карманный альбом");
+            }
+            finally
+            {
+                Call(pocket, "Close");
+                GameControls.Assign(Command.Previous, oldPrevious, out _);
+                GameControls.Assign(Command.Album, oldAlbum, out _);
+                if (!hadAlbum) PlayerPrefs.DeleteKey("jam.binding.Album");
+                if (!hadPrevious) PlayerPrefs.DeleteKey("jam.binding.Previous");
+                PlayerPrefs.Save();
+                if (keyboard != null) InputSystem.RemoveDevice(keyboard);
+                settings.editorInputBehaviorInPlayMode = previousRouting;
+                settings.backgroundBehavior = previousBackground;
+                Check("закрытие альбома возвращает управление", player && !player.InputLocked && Time.timeScale > 0f);
+            }
+        }
+
         // ---------------- сам прогон ----------------
+
+        static bool SkipIntro(IntroLetter intro, FirstPersonController player)
+        {
+            if (!player) return false;
+            if (!player.InputLocked) return true;
+            if (intro) SetField(intro, "_skipped", true);
+            return false;
+        }
 
         static IEnumerator Run()
         {
@@ -302,8 +557,8 @@ namespace Jam.EditorTools
 
             // письмо
             var intro = Find<IntroLetter>();
-            if (intro) SetField(intro, "_skipped", true);
-            yield return Wait(() => !fpc.InputLocked, 25f, "письмо закрывается, управление возвращается");
+            yield return Wait(() => SkipIntro(intro, fpc), 30f, "письмо закрывается, управление возвращается");
+            if (fpc.InputLocked) yield break;
             yield return Sec(0.5f);
             Shot("00_start");
 
@@ -344,7 +599,7 @@ namespace Jam.EditorTools
             Check("после снимка камеру можно забрать", !portable.PickupLocked);
             station.Interact(inter);
             Check("пластина в сумке", inv.Count == 1, $"в сумке {inv.Count}");
-            Check("камеру забрали со штатива", portable.TryPickUp() && portable.IsCarried);
+            Check("E забирает учебную камеру вместе с пластиной", portable.IsCarried && station.Current == CameraStation.State.Idle);
             Teleport(fpc, stand, standFwd);
             yield return Sec(0.5f);
             Check("верстак принимает пластину", room.CanInteract(inter));
@@ -411,7 +666,7 @@ namespace Jam.EditorTools
             Check("4 сцены проявлены — открыта сцена 5", story.scenes.Any(x => x && x.index == 5 && x.Current == PastScene.State.Visible));
 
             // ---------- 7. Смерть ----------
-            Section("7. Смерть: чёрный экран, рестарт у верстака, +1 магний");
+            Section("7. Смерть: чёрный экран, рестарт у верстака и пополнение магния");
             if (cp && margaret)
             {
                 Teleport(fpc, stand, standFwd);
@@ -419,7 +674,7 @@ namespace Jam.EditorTools
                 cp.SetCheckpoint(fpc.transform.position, fpc.transform.rotation); // как после проявки
                 if (s1) Teleport(fpc, s1.viewPoint.position, s1.viewPoint.forward);
                 yield return Sec(0.3f);
-                int charges = flash ? flash.Charges : -1;
+                if (flash) flash.AddCharges(-flash.Charges);
                 Call(margaret, "Catch");
                 yield return Sec(0.4f);
                 Shot("07a_caught_black");
@@ -428,19 +683,35 @@ namespace Jam.EditorTools
                 yield return Wait(() => !fpc.InputLocked, 8f, "после смерти управление вернулось");
                 float d = Vector3.Distance(fpc.transform.position, stand);
                 Check("рестарт у верстака", d < 1.5f, $"{d:F2} м от верстака");
-                if (flash) Check("+1 магний", flash.Charges == Mathf.Min(charges + flash.chargesPerDeath, flash.maxCharges), $"{charges} → {flash.Charges}");
+                if (flash)
+                {
+                    Check("смерть не пополняет магний", flash.Charges == 0, flash.Charges.ToString());
+                    Check("верстак предлагает пополнение", room.CanInteract(inter));
+                    room.Interact(inter);
+                    Check("верстак пополняет магний до максимума", flash.Charges == flash.maxCharges, flash.Charges.ToString());
+                    Check("при полном запасе верстак не пополняет магний", !room.CanInteract(inter));
+                }
                 Check("камера снова в руках", portable.IsCarried);
                 Shot("07b_respawn");
             }
             else Check("есть чекпойнт и Маргарет", false);
 
-            // ---------- 8. Акт 2 ----------
-            Section("8. Акт 2 (F9): фотограф входит, шкала испуга растёт");
+            Section("8. Последние два снимка и переход в акт 2");
             var a2 = Find<Act2Director>();
             if (a2)
             {
-                a2.DebugJump();
-                yield return Sec(3f);
+                for (int i = 5; i <= 6; i++)
+                {
+                    var scene = story.scenes.FirstOrDefault(s => s && s.index == i);
+                    Check($"кадр {i} открылся по порядку", scene && scene.Current == PastScene.State.Visible);
+                    if (!scene || scene.Current != PastScene.State.Visible) yield break;
+                    foreach (var sw in scene.switches) if (sw) sw.Set(true);
+                    var shot = ShootAndDevelop(scene, true);
+                    while (shot.MoveNext()) yield return shot.Current;
+                    if (scene.Current != PastScene.State.Developed) yield break;
+                }
+                Check("сюжетный счёт — 6 из 6", story.DevelopedStoryShots == 6 && story.StoryShotTotal == 6);
+                yield return Wait(() => a2.Active, 35f, "акт 2 запускается после шестого кадра");
                 Check("акт 2 начался", a2.Active);
                 Check("Маргарет — спутница", margaret && margaret.Companion);
                 Shot("08a_act2_start");
@@ -454,7 +725,6 @@ namespace Jam.EditorTools
 
             Section("Не проверяется автоматически");
             Note("шкаф падает без провала в стол, финал и титры — нужно доиграть акт 2 руками");
-            Note("звук: в проекте пока нет записей, кроме музыки");
         }
     }
 }

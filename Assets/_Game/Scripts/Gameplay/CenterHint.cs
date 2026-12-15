@@ -34,16 +34,20 @@ namespace Jam.Gameplay
                 var rt = t.rectTransform;
                 rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
                 rt.anchoredPosition = new Vector2(0f, 160f);
-                rt.sizeDelta = new Vector2(1400f, 120f);
+                rt.sizeDelta = new Vector2(1560f, 176f);
                 var f = Resources.Load<Font>("Fonts/OldStandard-Regular");
                 t.font = f ? f : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
                 t.fontSize = 56;
+                t.resizeTextForBestFit = true;
+                t.resizeTextMinSize = 32;
+                t.resizeTextMaxSize = 56;
                 t.alignment = TextAnchor.MiddleCenter;
                 t.color = new Color(0.95f, 0.9f, 0.78f, 1f);
                 t.raycastTarget = false;
                 var o = t.gameObject.AddComponent<Outline>();
                 o.effectColor = new Color(0f, 0f, 0f, 0.8f);
                 o.effectDistance = new Vector2(2f, -2f);
+                GameTextVisibility.Track(t, true);
                 s_text = t;
             }
             s_text.text = keys;

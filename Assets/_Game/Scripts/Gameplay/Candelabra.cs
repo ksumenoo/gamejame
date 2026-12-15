@@ -112,9 +112,9 @@ namespace Jam.Gameplay
             get
             {
                 // подсказка — только там, где канделябр правда можно зажечь (нужен для снимка); иначе она путала
-                if (!GhostMode) return !IsLit && HasFlame && NeededForShot() ? "Зажечь канделябр" : "";
+                if (!GhostMode) return !IsLit && HasFlame && NeededForShot() ? GameLanguage.Get("Зажечь канделябр") : "";
                 if (!IsLit || !HasFlame) return "";
-                return _hold > 0f ? $"Гаснет… {Mathf.RoundToInt(_hold / holdSeconds * 100f)}%" : "Погасить свечу (держать E)";
+                return _hold > 0f ? string.Format(GameLanguage.Get("Гаснет… {0}%"), Mathf.RoundToInt(_hold / holdSeconds * 100f)) : GameLanguage.Get("Погасить свечу (держать E)");
             }
         }
 

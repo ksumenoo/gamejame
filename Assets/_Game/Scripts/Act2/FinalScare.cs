@@ -21,7 +21,7 @@ namespace Jam.Gameplay
         float _t;
         bool _done;
 
-        public string Prompt => _done ? "" : "Напугать (держать E)";
+        public string Prompt => _done ? "" : GameLanguage.Get("Напугать (держать E)");
         public bool CanInteract(Interactor who) => !_done;
 
         public void Interact(Interactor who)
@@ -76,7 +76,7 @@ namespace Jam.Gameplay
         Light _light;
         bool _taken;
 
-        public string Prompt => _taken ? "" : "Поднять пластину";
+        public string Prompt => _taken ? "" : GameLanguage.Get("Поднять пластину");
         public bool CanInteract(Interactor who) => !_taken;
 
         public void Interact(Interactor who)

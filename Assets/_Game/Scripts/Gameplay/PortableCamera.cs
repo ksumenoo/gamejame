@@ -42,7 +42,6 @@ namespace Jam.Gameplay
         CameraStation _station;
         Renderer[] _renderers;
         Collider[] _colliders;
-        InputAction _key;
 
         public string CarryHint => IsCarried ? "F — поставить камеру" : "";
 
@@ -54,7 +53,6 @@ namespace Jam.Gameplay
             _station = GetComponent<CameraStation>();
             _renderers = GetComponentsInChildren<Renderer>(true);
             _colliders = GetComponentsInChildren<Collider>(true);
-            _key = new InputAction("Camera", InputActionType.Button, "<Keyboard>/f");
             if (!player) player = FindAnyObjectByType<FirstPersonController>();
             if (player && !interactor) interactor = player.GetComponentInChildren<Interactor>();
             if (player && !inventory) inventory = player.GetComponentInChildren<PlateInventory>();
@@ -65,13 +63,10 @@ namespace Jam.Gameplay
             if (startCarried) SetCarried(true);
         }
 
-        void OnEnable() => _key.Enable();
-        void OnDisable() => _key.Disable();
-        void OnDestroy() => _key.Dispose();
 
         void Update()
         {
-            if (!_key.WasPressedThisFrame() || !player || player.InputLocked) return;
+            if (!GameControls.Pressed(Command.Tripod) || !player || player.InputLocked) return;
             if (IsCarried) TryPlace();
             else if (interactor && ReferenceEquals(interactor.Current, _station)) TryPickUp();
         }
@@ -90,16 +85,16 @@ namespace Jam.Gameplay
             float dist = placeDistance;
             if (Physics.SphereCast(chest, 0.22f, fwd, out var wall, placeDistance, groundMask, QueryTriggerInteraction.Ignore))
                 dist = wall.distance - 0.05f;
-            if (dist < minDistance) { Hint("Тут камеру не поставить — слишком тесно."); return false; }
+            if (dist < minDistance) { Hint(GameLanguage.Get("Тут камеру не поставить — слишком тесно.")); return false; }
 
             float feet = player.transform.position.y;
             if (!FindFloor(player.transform.position + fwd * dist, feet, out var floor))
-            { Hint("Тут камеру не поставить."); return false; }
+            { Hint(GameLanguage.Get("Тут камеру не поставить.")); return false; }
 
             Vector3 pos = floor.point;
             Quaternion rot = Quaternion.LookRotation(fwd, Vector3.up);
-            TrySnap(ref pos, ref rot, fwd, feet);
-            if (!HasRoom(pos)) { Hint("Тут камеру не поставить — мешает мебель."); return false; }
+            bool snapped = TrySnap(ref pos, ref rot, fwd, feet);
+            if (!HasRoom(pos)) { Hint(GameLanguage.Get("Тут камеру не поставить — мешает мебель.")); return false; }
 
             transform.SetPositionAndRotation(pos + Vector3.up * 0.15f, rot);
             floor.point = pos;
@@ -108,6 +103,7 @@ namespace Jam.Gameplay
             transform.DOKill();
             transform.DOMove(floor.point, 0.18f).SetEase(Ease.InQuad).SetLink(gameObject);
             Placed?.Invoke(this);
+            Hint(snapped ? GameLanguage.Get("Камера установлена на нужной точке.") : GameLanguage.Get("Камера установлена. Проверьте ракурс через обскуру."));
             return true;
         }
 
@@ -141,26 +137,27 @@ namespace Jam.Gameplay
             return true;
         }
 
-        void TrySnap(ref Vector3 pos, ref Quaternion rot, Vector3 fwd, float feet)
+        bool TrySnap(ref Vector3 pos, ref Quaternion rot, Vector3 fwd, float feet)
         {
             PastScene best = null;
             float bestD = snapRadius;
             foreach (var s in PastScene.All)
             {
-                if (!s || !s.viewPoint || s.Current == PastScene.State.Developed) continue;
+                if (!s || !s.viewPoint || s.Current != PastScene.State.Visible) continue;
                 Vector3 d = s.viewPoint.position - pos;
                 d.y = 0f;
                 Vector3 vf = s.viewPoint.forward;
                 vf.y = 0f;
                 if (d.magnitude < bestD && Vector3.Angle(vf, fwd) < snapAngle) { bestD = d.magnitude; best = s; }
             }
-            if (!best) return;
+            if (!best) return false;
             Vector3 vp = best.viewPoint.position;
-            if (!FindFloor(vp, feet, out var hit)) return;
+            if (!FindFloor(vp, feet, out var hit)) return false;
             Vector3 look = best.viewPoint.forward;
             look.y = 0f;
             pos = hit.point;
             rot = Quaternion.LookRotation(look.normalized, Vector3.up);
+            return true;
         }
 
         /// <summary>Поставить штатив в точку из кода (нулевая сцена: камера уже стоит в проявочной).</summary>
@@ -188,11 +185,13 @@ namespace Jam.Gameplay
         public bool TryPickUp()
         {
             if (IsCarried || PickupLocked) return false;
-            if (_station.Current == CameraStation.State.Exposing) { Hint("Идёт выдержка."); return false; }
+            if (_station.Current == CameraStation.State.Exposing) { Hint(GameLanguage.Get("Идёт выдержка.")); return false; }
             if (_station.Current == CameraStation.State.PlateReady)
             {
-                if (!inventory || !inventory.HasRoom) { Hint("Сумка полна — сначала проявите пластины."); return false; }
+                if (!inventory || !inventory.HasRoom) { Hint(GameLanguage.Get("Сумка полна — сначала проявите пластины.")); return false; }
+                bool tutorial = _station.CollectTutorialCamera;
                 inventory.Add(_station.TakePlate());
+                if (tutorial) Hint(GameLanguage.Get("Камера и пластина у вас. Идите к верстаку с красным светом."));
             }
             transform.DOKill();
             SetCarried(true);

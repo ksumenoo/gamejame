@@ -61,6 +61,9 @@ namespace Jam.Gameplay
         [Tooltip("Дольше этого не гонится, если не догнала (и игрок дальше 3 м), с.")]
         public float maxChaseSeconds = 12f;
         float _chaseStart;
+        float _huntRestUntil;
+        Vector3 _lastSeenPosition;
+        const float RestAfterLostChase = 5f;
         public float repathInterval = 0.25f;
 
         [Header("Свет")]
@@ -212,7 +215,7 @@ namespace Jam.Gameplay
 
         void Update()
         {
-            if (!_agent.enabled) return;
+            if (Time.timeScale == 0f || !_agent.enabled) return;
             if (!_agent.isOnNavMesh)
             {
                 // сошла с сетки (телепорт мимо NavMesh) — возвращаем на ближайшую точку, иначе замрёт навсегда
@@ -265,7 +268,13 @@ namespace Jam.Gameplay
                     break;
 
                 case State.Chase:
-                    if (safeRoom && safeRoom.PlayerInside) { SetState(State.Patrol); PickPatrolPoint(); break; } // в проявочную не идёт
+                    if (safeRoom && safeRoom.PlayerInside)
+                    {
+                        _huntRestUntil = Time.time + RestAfterLostChase;
+                        SetState(State.Patrol);
+                        PickPatrolPoint();
+                        break;
+                    }
                     _agent.speed = chaseSpeed + speedBonus;
                     _repath -= Time.deltaTime;
                     if (_repath <= 0f && player)
@@ -273,11 +282,19 @@ namespace Jam.Gameplay
                         _repath = repathInterval;
                         _agent.SetDestination(player.transform.position);
                     }
-                    if (CanSeePlayer()) _lastSeen = Time.time;
-                    else if (Time.time - _lastSeen > loseSightTime) Investigate(player.transform.position);
-                    if (DistanceToPlayer < killDistance) Catch();
-                    // долго не догнала — сдаётся и идёт туда, где видела последний раз: у игрока есть передышка
-                    else if (Time.time - _chaseStart > maxChaseSeconds && DistanceToPlayer > 3f) Investigate(player.transform.position);
+                    bool seesPlayer = CanSeePlayer();
+                    if (seesPlayer)
+                    {
+                        _lastSeen = Time.time;
+                        _lastSeenPosition = player.transform.position;
+                    }
+                    if (seesPlayer && DistanceToPlayer < killDistance) Catch();
+                    else if ((!seesPlayer && Time.time - _lastSeen > loseSightTime) ||
+                             (Time.time - _chaseStart > maxChaseSeconds && DistanceToPlayer > 3f))
+                    {
+                        _huntRestUntil = Time.time + RestAfterLostChase;
+                        Investigate(_lastSeenPosition);
+                    }
                     break;
 
                 case State.Stunned:
@@ -308,7 +325,7 @@ namespace Jam.Gameplay
 
         void Senses()
         {
-            if (Time.time < _graceUntil || Time.time < _wakeUntil) return;
+            if (Time.time < _graceUntil || Time.time < _wakeUntil || Time.time < _huntRestUntil) return;
             if (safeRoom && safeRoom.PlayerInside) return;
             if (!player || Aggression <= 0) return; // обучение: только бродит
             float d = DistanceToPlayer;
@@ -317,6 +334,7 @@ namespace Jam.Gameplay
             if (d < sight * Mult && CanSeePlayer())
             {
                 _lastSeen = Time.time;
+                _lastSeenPosition = player.transform.position;
                 SetState(State.Chase);
                 _repath = 0f;
                 return;
@@ -408,7 +426,7 @@ namespace Jam.Gameplay
         void PickPatrolPoint()
         {
             _stuck = 0f;
-            if (patrolPoints.Count == 0) return;
+            if (!_agent.isOnNavMesh || patrolPoints.Count == 0) return;
             var path = new NavMeshPath();
             for (int i = 0; i < 8; i++)
             {
@@ -448,8 +466,7 @@ namespace Jam.Gameplay
         bool WarpNear(Vector3 point)
         {
             if (!NavMesh.SamplePosition(point, out var hit, 2f, NavMesh.AllAreas)) return false;
-            _agent.Warp(hit.position);
-            return true;
+            return _agent.Warp(hit.position);
         }
 
         /// <summary>Застряла (отрезанный кусок сетки, угол мебели) — переносим на случайную точку маршрута подальше от игрока.</summary>

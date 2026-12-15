@@ -16,9 +16,9 @@ namespace Jam.Interaction
         void Update()
         {
             var current = interactor ? interactor.Current : null;
-            bool show = current != null && !string.IsNullOrEmpty(current.Prompt);
+            bool show = Jam.Gameplay.GameSettings.ShowText && Jam.Gameplay.GameSettings.ShowHints && current != null && !string.IsNullOrEmpty(current.Prompt);
 
-            string text = show ? (current.CanInteract(interactor) ? keyHint : "") + current.Prompt : "";
+            string text = show ? (current.CanInteract(interactor) ? keyHint.Replace("E", GameControls.Label(Command.Use)) : "") + current.Prompt : "";
             Color color = show && current.CanInteract(interactor) ? activeColor : disabledColor;
 
             if (label)

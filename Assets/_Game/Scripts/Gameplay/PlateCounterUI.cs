@@ -5,7 +5,7 @@ using UnityEngine.UI;
 namespace Jam.Gameplay
 {
     /// <summary>
-    /// Сколько пластин в сумке + подсказка при первом подборе: пластину надо проявить в проявочной.
+    /// Пластины в сумке, текущая задача и сообщения о съёмке.
     /// </summary>
     public class PlateCounterUI : MonoBehaviour
     {
@@ -21,10 +21,21 @@ namespace Jam.Gameplay
         public static PlateCounterUI Instance { get; private set; }
 
         int _last;
-        bool _shownFirst;
+        Text _objective;
+        string _lastObjective;
+        int _lastDeveloped, _lastTotal;
 
-        void Awake() => Instance = this;
-        void OnDestroy() { if (Instance == this) Instance = null; }
+        void Awake()
+        {
+            Instance = this;
+            GameTextVisibility.Track(counter);
+            GameTextVisibility.Track(hint, true);
+        }
+        void OnDestroy()
+        {
+            if (Instance == this) Instance = null;
+            if (_objective) Destroy(_objective.gameObject);
+        }
 
         void OnEnable()
         {
@@ -36,25 +47,52 @@ namespace Jam.Gameplay
         void OnDisable()
         {
             if (inventory) inventory.Changed -= OnChanged;
+            if (_objective) _objective.enabled = false;
         }
 
-        void OnChanged(PlateInventory inv)
+        void OnChanged(PlateInventory inv) => Refresh();
+
+        public void ShowObjective(string objective, int developed, int total)
         {
-            bool added = inv.Count > _last;
-            Refresh();
-            if (added)
+            if (string.IsNullOrEmpty(objective))
             {
-                // без текста: куда нести пластину, показывает красный свет проявочной (Darkroom),
-                // а полную сумку — дёрнувшийся счётчик
-                _shownFirst = true;
+                if (_objective) _objective.enabled = false;
+                return;
             }
+            if (!counter || !isActiveAndEnabled) return;
+
+            if (!_objective)
+            {
+                _objective = new GameObject("PhotoObjective", typeof(RectTransform), typeof(Text)).GetComponent<Text>();
+                var rt = _objective.rectTransform;
+                var source = counter.rectTransform;
+                rt.SetParent(source.parent, false);
+                rt.SetSiblingIndex(source.GetSiblingIndex());
+                rt.anchorMin = rt.anchorMax = source.anchorMin;
+                rt.pivot = source.pivot;
+                rt.anchoredPosition = source.anchoredPosition + Vector2.up * 54f;
+                rt.sizeDelta = new Vector2(740f, 118f);
+                _objective.font = counter.font;
+                _objective.fontSize = counter.fontSize;
+                GameTextVisibility.Track(_objective, true);
+                _objective.alignment = TextAnchor.LowerLeft;
+                _objective.color = counter.color;
+                _objective.raycastTarget = false;
+            }
+
+            _objective.enabled = true;
+            if (objective == _lastObjective && developed == _lastDeveloped && total == _lastTotal) return;
+            _lastObjective = objective;
+            _lastDeveloped = developed;
+            _lastTotal = total;
+            _objective.text = total > 0 ? string.Format(GameLanguage.Get("Сцены прошлого: {0} из {1}\n{2}"), developed, total, objective) : objective;
         }
 
         void Refresh()
         {
             if (!inventory || !counter) return;
             int n = inventory.Count;
-            counter.text = string.Format(counterFormat, n, inventory.capacity);
+            counter.text = string.Format(GameLanguage.Get(counterFormat), n, inventory.capacity);
             counter.enabled = n > 0;
             if (n != _last)
             {
@@ -68,7 +106,7 @@ namespace Jam.Gameplay
         public void ShowHint(string text)
         {
             if (!hint) return;
-            hint.text = text;
+            hint.text = GameLanguage.Get(text);
             hint.canvasRenderer.SetAlpha(0f);
             hint.CrossFadeAlpha(1f, 0.4f, true);
             CancelInvoke(nameof(HideHint));

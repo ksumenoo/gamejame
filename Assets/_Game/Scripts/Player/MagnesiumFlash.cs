@@ -21,8 +21,6 @@ namespace Jam.Player
         [Min(0)] public int charges = 3;
         [Tooltip("Больше этого магния в сумке не бывает.")]
         [Min(1)] public int maxCharges = 3;
-        [Tooltip("Сколько магния даётся после каждой смерти (не больше maxCharges).")]
-        [Min(0)] public int chargesPerDeath = 1;
         public float range = 7f;
         [Range(10f, 180f)] public float coneAngle = 60f;
         public float stunSeconds = 4f;
@@ -48,7 +46,6 @@ namespace Jam.Player
         public event Action<MagnesiumFlash> Empty;
 
         FirstPersonController _fpc;
-        InputAction _fire;
         Light _light;
         float _cool;
 
@@ -68,18 +65,14 @@ namespace Jam.Player
             _light.shadows = LightShadows.None;
             _light.enabled = false;
 
-            _fire = new InputAction("Flash", InputActionType.Button, "<Mouse>/leftButton");
         }
 
         void Start() => ChargesChanged?.Invoke(charges);
-        void OnEnable() => _fire.Enable();
-        void OnDisable() => _fire.Disable();
-        void OnDestroy() => _fire.Dispose();
 
         void Update()
         {
             _cool -= Time.deltaTime;
-            if (!_fire.WasPressedThisFrame()) return;
+            if (!GameControls.Pressed(Command.Flash)) return;
             // первый клик захватывает мышь, а не стреляет; в меню и при пластине — тоже нет
             if (Cursor.lockState != CursorLockMode.Locked || (_fpc && _fpc.InputLocked)) return;
             Fire();

@@ -18,6 +18,7 @@ namespace Jam.Gameplay
         const string KeyMusic = "jam.volume.music";
         const string KeyBright = "jam.brightness";
         const string KeySmooth = "jam.smooth";
+        const string KeyRetro = "jam.retroIntensity";
         static readonly int BrightnessId = Shader.PropertyToID("_JamBrightness");
 
         /// <summary>Вся игра, включая голос письма и музыку меню: 0…1.</summary>
@@ -31,9 +32,40 @@ namespace Jam.Gameplay
         /// <summary>Яркость картинки: 0,6…1,8, по умолчанию 1 (множитель в шейдере вывода кадра).</summary>
         public static float Brightness => PlayerPrefs.GetFloat(KeyBright, 1f);
 
-        /// <summary>Сглаженная картинка: без дрожания вершин и без ряби дизеринга — для тех, кого укачивает.</summary>
-        public static bool Smooth => PlayerPrefs.GetInt(KeySmooth, 0) == 1;
-        public static void SetSmooth(bool on) { PlayerPrefs.SetInt(KeySmooth, on ? 1 : 0); Apply(); }
+        public static event System.Action TextVisibilityChanged;
+        static bool? showText, showHints;
+        public static bool ShowText => (showText ??= PlayerPrefs.GetInt("jam.showText", 1) != 0);
+        public static bool ShowHints => (showHints ??= PlayerPrefs.GetInt("jam.showHints", 1) != 0);
+
+        public static void SetShowText(bool value)
+        {
+            showText = value;
+            SaveTextOption("jam.showText", value);
+        }
+
+        public static void SetShowHints(bool value)
+        {
+            showHints = value;
+            SaveTextOption("jam.showHints", value);
+        }
+
+        static void SaveTextOption(string key, bool value)
+        {
+            PlayerPrefs.SetInt(key, value ? 1 : 0);
+            PlayerPrefs.Save();
+            TextVisibilityChanged?.Invoke();
+        }
+
+        public static bool Smooth => PlayerPrefs.HasKey(KeySmooth)
+            ? PlayerPrefs.GetInt(KeySmooth) != 0
+            : PlayerPrefs.HasKey(KeyRetro) && PlayerPrefs.GetFloat(KeyRetro) <= 0f;
+
+        public static void SetSmooth(bool on)
+        {
+            PlayerPrefs.SetInt(KeySmooth, on ? 1 : 0);
+            PlayerPrefs.Save();
+            Apply();
+        }
 
         public static void SetMaster(float v) { PlayerPrefs.SetFloat(KeyMaster, Mathf.Clamp01(v)); Apply(); }
         public static void SetSfx(float v) { PlayerPrefs.SetFloat(KeySfx, Mathf.Clamp01(v)); Apply(); }

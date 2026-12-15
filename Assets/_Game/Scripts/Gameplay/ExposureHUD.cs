@@ -53,9 +53,10 @@ namespace Jam.Gameplay
             _barKey.transform.SetParent(_bar, false);
             _barKey.font = label.font;
             _barKey.fontSize = 30;
+            GameTextVisibility.Track(_barKey, true);
             _barKey.alignment = TextAnchor.MiddleRight;
             _barKey.color = new Color(0.95f, 0.9f, 0.78f, 1f);
-            _barKey.text = "E";
+            _barKey.text = GameControls.Label(Command.Use);
             _barKey.raycastTarget = false;
             var kr = _barKey.rectTransform;
             kr.anchorMin = kr.anchorMax = new Vector2(0f, 0.5f);
@@ -82,6 +83,7 @@ namespace Jam.Gameplay
 
         void OnEnable()
         {
+            GameTextVisibility.Track(label, true);
             if (!hand) hand = FindAnyObjectByType<Jam.Player.HandObscura>();
             if (!station && portable) station = portable.GetComponent<CameraStation>();
             if (station)
@@ -114,7 +116,7 @@ namespace Jam.Gameplay
                     // отходишь от камеры — полоска краснеет: ещё шаг, и пластина засветится
                     float leave = Mathf.InverseLerp(0.55f, 1f, station.LeaveFactor);
                     _fillImg.color = Color.Lerp(c, new Color(0.85f, 0.15f, 0.1f, 1f), leave);
-                    _barKey.text = station.holdToExpose ? "E" : "";
+                    _barKey.text = station.holdToExpose ? GameControls.Label(Command.Use) : "";
                 }
                 else if (ruinFlash)
                 {
@@ -125,7 +127,7 @@ namespace Jam.Gameplay
             }
             if (exposing) text = "";
             else if (portable && portable.IsCarried && portable.PlaceCount < 3 && hand && hand.IsRaised && hand.Alignment >= hand.alignLock)
-                text = "F";
+                text = GameControls.Label(Command.Tripod);
             if (label.text != text) label.text = text;
         }
 

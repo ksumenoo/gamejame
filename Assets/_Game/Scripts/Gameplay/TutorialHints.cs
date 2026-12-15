@@ -4,11 +4,7 @@ using UnityEngine;
 namespace Jam.Gameplay
 {
     /// <summary>
-    /// Обучение акта 1 без инструкций. Механики показывает сама игра (обскура поднимается сама после письма,
-    /// сцена проступает по мере приближения к точке, свеча клонится к Маргарет, в темноте выдержка дольше).
-    /// Здесь — только мысли героя (Thoughts: субтитр + голос vo_&lt;id&gt;) и кнопки серой строкой.
-    /// Подсказки «если застрял» звучат, только когда игрок долго не делает нужного шага.
-    /// Тексты — те же, что в документе «Выдержка — текст для озвучки»; id совпадают с именами файлов.
+    /// Текущая задача фотографа, подсказки по действиям и озвученные мысли героя.
     /// </summary>
     public class TutorialHints : MonoBehaviour
     {
@@ -73,24 +69,29 @@ namespace Jam.Gameplay
         int _deaths;
         CameraStation _station;
         StoryDirector _story;
+        GearPickup _gear;
 
         void Start()
         {
             if (!margaret) margaret = FindAnyObjectByType<MargaretAI>();
             if (!inventory && portable) inventory = portable.inventory;
             if (portable) _station = portable.GetComponent<CameraStation>();
+            _gear = FindAnyObjectByType<GearPickup>();
+            if (hand) player = hand.GetComponentInParent<FirstPersonController>();
+            if (_station) _station.ExposureRuined += OnExposureRuined;
 
             // камеры берут в проявочной: обучение начинается с них, а не сразу после письма
             if (GearPickup.Waiting) GearPickup.Taken += OnLetterClosed;
             else if (letter) letter.Closed += OnLetterClosed;
             else OnLetterClosed();
+            if (letter) letter.Closed += ShowOpeningObjective;
 
             if (hand)
             {
-                hand.Raised += h => { if (!_raised) { _raised = true; _tRaised = Time.time; } };
+                hand.Raised += OnRaised;
                 hand.SceneAligned += OnAligned;
             }
-            if (portable) portable.Placed += p => _placed = true;
+            if (portable) portable.Placed += OnPlaced;
             if (darkroom) darkroom.PlatesDeveloped += OnDeveloped;
             _story = StoryDirector.Instance ? StoryDirector.Instance : FindAnyObjectByType<StoryDirector>();
             if (_story) _story.SceneDeveloped += OnSceneDeveloped;
@@ -98,8 +99,8 @@ namespace Jam.Gameplay
             Candelabra.LitByPlayer += OnCandelabraLit;
             if (margaret)
             {
-                margaret.Posed += m => { if (!_posed) { _posed = true; Thoughts.Once("s5_posed", s5Posed); } };
-                margaret.DousedCandle += (m, c) => Thoughts.Once("m_light_out", mLightOut);
+                margaret.Posed += OnPosed;
+                margaret.DousedCandle += OnDousedCandle;
                 margaret.CaughtPlayer += OnCaught;
             }
         }
@@ -108,7 +109,53 @@ namespace Jam.Gameplay
         {
             GearPickup.Taken -= OnLetterClosed;
             Candelabra.LitByPlayer -= OnCandelabraLit;
+            if (letter)
+            {
+                letter.Closed -= OnLetterClosed;
+                letter.Closed -= ShowOpeningObjective;
+            }
+            if (hand)
+            {
+                hand.Raised -= OnRaised;
+                hand.SceneAligned -= OnAligned;
+            }
+            if (portable) portable.Placed -= OnPlaced;
+            if (_station) _station.ExposureRuined -= OnExposureRuined;
+            if (darkroom) darkroom.PlatesDeveloped -= OnDeveloped;
             if (_story) _story.SceneDeveloped -= OnSceneDeveloped;
+            if (margaret)
+            {
+                margaret.Posed -= OnPosed;
+                margaret.DousedCandle -= OnDousedCandle;
+                margaret.CaughtPlayer -= OnCaught;
+            }
+            if (PlateCounterUI.Instance) PlateCounterUI.Instance.ShowObjective(null, 0, 0);
+        }
+
+        void OnRaised(HandObscura h)
+        {
+            if (_raised) return;
+            _raised = true;
+            _tRaised = Time.time;
+        }
+
+        void OnPlaced(PortableCamera p) => _placed = true;
+
+        void OnPosed(MargaretAI m)
+        {
+            if (_posed) return;
+            _posed = true;
+            Thoughts.Once("s5_posed", s5Posed);
+        }
+
+        void OnDousedCandle(MargaretAI m, Candelabra c) => Thoughts.Once("m_light_out", mLightOut);
+
+        void OnExposureRuined(CameraStation station)
+        {
+            if (!PlateCounterUI.Instance || (player && player.InputLocked)) return;
+            PlateCounterUI.Instance.ShowHint(station.holdToExpose
+                ? GameLanguage.Get("Выдержка сорвана. При съёмке держите E и оставайтесь рядом.")
+                : GameLanguage.Get("Выдержка сорвана. Откройте заслонку заново и оставайтесь рядом."));
         }
 
         void OnLetterClosed()
@@ -125,6 +172,12 @@ namespace Jam.Gameplay
             Thoughts.Once("t_letter", tLetter, keyObscura);
         }
 
+        void ShowOpeningObjective()
+        {
+            CenterHint.Show(GameLanguage.Get("Чтобы упокоить Маргарет, повторите шесть снимков из семейного альбома.\n") +
+                GameLanguage.Get("Начните с учебного кадра.\nWASD — ходить   ·   E — действие   ·   Tab — помощь"), 8f);
+        }
+
         void OnAligned(HandObscura h, PastScene s)
         {
             if (!_aligned) { _aligned = true; _tAligned = Time.time; }
@@ -133,7 +186,8 @@ namespace Jam.Gameplay
                 if (!_poseOpened) { _poseOpened = true; _tPoseOpened = Time.time; }
                 Thoughts.Once("s5_seen", s5Seen);
             }
-            else if (portable && portable.IsCarried) Thoughts.Once("t_aligned", tAligned);
+            else if (portable && portable.IsCarried && Thoughts.Once("t_aligned", tAligned) && PlateCounterUI.Instance)
+                PlateCounterUI.Instance.ShowHint(GameLanguage.Get("Ракурс найден. F — поставить камеру."));
         }
 
         void OnCandelabraLit(Candelabra c) => Thoughts.Once("t_lit", tLit);
@@ -172,7 +226,7 @@ namespace Jam.Gameplay
 
         void Update()
         {
-            if (!_started) return;
+            if (!_started || Door.GhostMode) return;
             float now = Time.time;
 
             // свет: выдержка пошла в темноте
@@ -180,7 +234,11 @@ namespace Jam.Gameplay
 
             // Маргарет впервые в обскуре
             if (hand && hand.IsRaised && margaret && !Thoughts.WasSaid("m_first_seen") && SeesMargaret())
+            {
                 Thoughts.Once("m_first_seen", mFirstSeen);
+                if (PlateCounterUI.Instance)
+                    PlateCounterUI.Instance.ShowHint(GameLanguage.Get("Маргарет рядом. Ищите сцены прошлого по снимкам в альбоме."));
+            }
 
             // ---- если застрял ----
             // без текста: герой ещё раз сам поднимает обскуру
@@ -192,7 +250,9 @@ namespace Jam.Gameplay
                 Thoughts.Once("stuck_spot", stuckSpotText);
                 EchoEvery(ref _nextEcho, 9f, NearestViewPoint(), "scene_align");
             }
-            if (_aligned && !_placed && now - _tAligned > stuckShutter) Thoughts.Once("stuck_shutter", stuckShutterText, keyCamera);
+            if (_aligned && !_placed && portable && portable.IsCarried && now - _tAligned > stuckShutter)
+                Thoughts.Once("stuck_shutter", _station && _station.holdToExpose ? stuckShutterText : null,
+                    _station && _station.holdToExpose ? GameLanguage.Get("F — штатив · держать E") : GameLanguage.Get("F — штатив · E — заслонка"));
 
             bool hasPlate = inventory && inventory.Count > 0;
             if (hasPlate && _tHasPlate < 0f) _tHasPlate = now;
@@ -206,6 +266,44 @@ namespace Jam.Gameplay
                 var gate = PastScene.All.Find(x => x && x.requireMargaretSharp && x.posePoint);
                 if (gate) EchoEvery(ref _nextWhisper, 12f, gate.posePoint.position, "margaret_whisper");
             }
+        }
+
+        void LateUpdate()
+        {
+            var hud = PlateCounterUI.Instance;
+            if (!hud || !_story || !portable || !_station) return;
+            bool allStoryShotsDeveloped = _story.StoryShotTotal > 0 && _story.DevelopedStoryShots == _story.StoryShotTotal;
+            if (Door.GhostMode || allStoryShotsDeveloped || (player && player.InputLocked))
+            {
+                hud.ShowObjective(null, 0, 0);
+                return;
+            }
+
+            bool tutorialComplete = !_gear || _gear.Completed;
+            string objective = PhotoObjective(tutorialComplete);
+            if (player && player.IsSneaking && !player.ForceSneak) objective = GameLanguage.Get("Тихий шаг\n") + objective;
+            hud.ShowObjective(objective, _story.DevelopedStoryShots,
+                tutorialComplete ? _story.StoryShotTotal : 0);
+        }
+
+        string PhotoObjective(bool tutorialComplete)
+        {
+            if (GearPickup.Waiting) return GameLanguage.Get("Возьмите обскуру у верстака с красным светом.");
+            if (darkroom && darkroom.Busy) return GameLanguage.Get("Пластина проявляется…");
+            if (_station.Current == CameraStation.State.Exposing)
+                return _station.holdToExpose ? GameLanguage.Get("Держите E и оставайтесь рядом с камерой.") : GameLanguage.Get("Оставайтесь рядом до конца выдержки.");
+            if (_station.Current == CameraStation.State.PlateReady && inventory && inventory.HasRoom)
+            {
+                if (_station.CollectTutorialCamera) return GameLanguage.Get("Пробный снимок готов. E или F — забрать камеру и пластину.");
+                return !portable.PickupLocked
+                    ? GameLanguage.Get("Выдержка завершена. E — взять пластину, F — сложить камеру с пластиной.")
+                    : GameLanguage.Get("Выдержка завершена. E — взять пластину.");
+            }
+            if (inventory && inventory.Count > 0) return GameLanguage.Get("Проявите пластину у верстака с красным светом.");
+            if (!tutorialComplete) return GameLanguage.Get("Вернитесь к учебной камере в прихожей. E — открыть заслонку.");
+            if (portable.IsCarried) return GameLanguage.Get("Альбом (J) подскажет ракурс. Найдите сцену через обскуру (ПКМ).");
+            if (_gear && !_gear.CameraTaken) return GameLanguage.Get("Заберите камеру в прихожей (F) и посмотрите альбом.");
+            return _station.holdToExpose ? GameLanguage.Get("У камеры удерживайте E, чтобы начать съёмку.") : GameLanguage.Get("У камеры нажмите E, чтобы открыть заслонку.");
         }
 
         float _nextEcho, _nextWhisper;

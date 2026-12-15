@@ -44,6 +44,8 @@ namespace Jam.Gameplay
         public static void Say(string id, string text, string keys = null)
         {
             s_said.Add(id);
+            text = GameLanguage.Get(text);
+            keys = GameLanguage.Get(keys);
             string line = ShowText ? text ?? "" : "";
             if (!string.IsNullOrEmpty(keys)) line += (line.Length > 0 ? "\n" : "") + "<color=#9a9488>" + keys + "</color>";
             if (line.Length > 0 && PlateCounterUI.Instance) PlateCounterUI.Instance.ShowHint(line);

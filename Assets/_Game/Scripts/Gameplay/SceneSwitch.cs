@@ -26,7 +26,7 @@ namespace Jam.Gameplay
         [ShowNativeProperty] public bool IsOn { get; private set; }
         public event Action<SceneSwitch> Changed;
 
-        public string Prompt => IsOn ? (reversible ? promptOn : "") : promptOff;
+        public string Prompt => GameLanguage.Get(IsOn ? (reversible ? promptOn : "") : promptOff);
         public bool CanInteract(Interactor who) => !IsOn || reversible;
 
         void Awake() => Apply(false, animate: false);

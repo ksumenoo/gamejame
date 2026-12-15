@@ -31,6 +31,9 @@ namespace Jam.Audio
         AudioSource _ambient, _whisper;
         MargaretAI _margaret;
         FirstPersonController _player;
+        Door[] _houseDoors;
+        Door _lastHouseDoor;
+        float _nextHouseNoise;
 
         void Awake()
         {
@@ -55,6 +58,8 @@ namespace Jam.Audio
         {
             Hook();
             _ambient = StartLoop("ambient", null);
+            _houseDoors = FindObjectsByType<Door>();
+            _nextHouseNoise = Time.time + 16f;
         }
 
         // ---------------- API ----------------
@@ -65,7 +70,7 @@ namespace Jam.Audio
             if (Instance) Instance.PlayInternal(key, position);
         }
 
-        void PlayInternal(string key, Vector3? position)
+        void PlayInternal(string key, Vector3? position, float volumeScale = 1f)
         {
             var e = bank ? bank.Get(key) : null;
             if (e == null || e.clips.Count == 0) return;
@@ -76,7 +81,7 @@ namespace Jam.Audio
             _next = (_next + 1) % _pool.Count;
             Setup(src, e, position);
             src.pitch = 1f + Random.Range(-e.pitchJitter, e.pitchJitter);
-            src.PlayOneShot(clip, e.volume * masterVolume);
+            src.PlayOneShot(clip, e.volume * masterVolume * volumeScale);
         }
 
         /// <summary>Зацикленный звук. parent == null — 2D. Возвращает источник (или null, если клипа нет).</summary>
@@ -110,7 +115,7 @@ namespace Jam.Audio
         void Hook()
         {
             _player = FindAnyObjectByType<FirstPersonController>();
-            if (_player) _player.Footstep += p => Play("footstep", p.transform.position);
+            if (_player) _player.Footstep += p => PlayInternal("footstep", p.transform.position, p.IsSneaking ? 0.22f : 1f);
 
             foreach (var cam in FindObjectsByType<ObscuraCamera>())
             {
@@ -158,6 +163,11 @@ namespace Jam.Audio
 
         void Update()
         {
+            if (_ambient && bank) _ambient.volume = (bank.Get("ambient")?.volume ?? 0f) * masterVolume;
+            if (_player && !_player.InputLocked && !Door.GhostMode && !GearPickup.Waiting &&
+                Time.time >= _nextHouseNoise && (!_margaret || _margaret.Current != MargaretAI.State.Chase))
+                PlayHouseNoise();
+
             if (_whisper && _margaret)
             {
                 float d = _margaret.DistanceToPlayer;
@@ -165,6 +175,23 @@ namespace Jam.Audio
                 var e = bank ? bank.Get("margaret_whisper") : null;
                 _whisper.volume = k * k * (e != null ? e.volume : 1f) * masterVolume;
             }
+        }
+
+        void PlayHouseNoise()
+        {
+            _nextHouseNoise = Time.time + Random.Range(18f, 32f);
+            Door chosen = null;
+            int candidates = 0;
+            foreach (var door in _houseDoors)
+            {
+                if (!door || !door.isActiveAndEnabled || door == _lastHouseDoor) continue;
+                float distance = (door.transform.position - _player.transform.position).sqrMagnitude;
+                if (distance < 9f || distance > 100f) continue;
+                if (Random.Range(0, ++candidates) == 0) chosen = door;
+            }
+            if (!chosen) return;
+            _lastHouseDoor = chosen;
+            PlayInternal("prop_creak", chosen.transform.position + Vector3.up, 0.26f);
         }
     }
 }

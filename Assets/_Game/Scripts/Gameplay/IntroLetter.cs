@@ -63,25 +63,21 @@ namespace Jam.Gameplay
 
         public event Action Closed;
 
-        InputAction _skip;
         bool _skipped;
         static readonly int DevelopId = Shader.PropertyToID("_Develop");
         static readonly int FlipId = Shader.PropertyToID("_Flip");
 
+        static bool SkipPressed() => GameControls.Pressed(Command.Skip) || GameControls.Pressed(Command.Confirm) ||
+            GameControls.Pressed(Command.Back) || GameControls.Pressed(Command.Use);
+
         void Awake()
         {
-            _skip = new InputAction("SkipIntro", InputActionType.Button);
-            _skip.AddBinding("<Keyboard>/space");
-            _skip.AddBinding("<Keyboard>/enter");
-            _skip.AddBinding("<Keyboard>/escape");
-            _skip.AddBinding("<Keyboard>/e");
+            GameTextVisibility.Track(body);
+            GameTextVisibility.Track(hint, true);
             if (group) group.alpha = 0f;
             if (houseImage) houseImage.gameObject.SetActive(false);
         }
 
-        void OnEnable() => _skip.Enable();
-        void OnDisable() => _skip.Disable();
-        void OnDestroy() => _skip.Dispose();
 
         void Start()
         {
@@ -90,7 +86,7 @@ namespace Jam.Gameplay
 
         void Update()
         {
-            if (!_skipped && group && group.alpha > 0.5f && _skip.WasPressedThisFrame()) _skipped = true;
+            if (!_skipped && group && group.alpha > 0.5f && SkipPressed()) _skipped = true;
         }
 
         public async UniTask ShowAsync()
@@ -105,7 +101,7 @@ namespace Jam.Gameplay
             var src = textRu ? textRu : textEn;
             if (src)
                 foreach (var l in src.text.Split('\n'))
-                    if (!string.IsNullOrWhiteSpace(l)) lines.Add(l.Trim());
+                    if (!string.IsNullOrWhiteSpace(l)) lines.Add(GameLanguage.Get(l.Trim()));
 
             try
             {
@@ -209,7 +205,7 @@ namespace Jam.Gameplay
 
             // дописано: ждём Пробел (или несколько секунд), второе нажатие — дальше
             _skipped = false;
-            if (hint) hint.text = continueHint;
+            if (hint) hint.text = GameLanguage.Get(continueHint);
             float until = Time.time + readSeconds;
             await UniTask.WaitUntil(() => Time.time >= until || _skipped, cancellationToken: ct);
             _skipped = false;
