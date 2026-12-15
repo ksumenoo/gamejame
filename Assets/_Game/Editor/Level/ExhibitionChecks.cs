@@ -38,7 +38,7 @@ namespace Jam.EditorTools
             background = Application.runInBackground;
             Application.runInBackground = true;
             run = checks;
-            timeout = EditorApplication.timeSinceStartup + 150;
+            timeout = EditorApplication.timeSinceStartup + 210;
             EditorApplication.update += Tick;
         }
 
@@ -262,10 +262,75 @@ namespace Jam.EditorTools
                     StoryDirector.Instance.DevelopedStoryShots == 0 && SaveGame.HasSave &&
                     !(bool)typeof(PortableCamera).GetProperty("AwaitingPracticeDevelopment", InstanceHidden).GetValue(camera),
                     "Practice development did not unlock placement");
+                if (key == "E")
+                {
+                    while (room.viewer.IsOpen || player.InputLocked) yield return null;
+                    foreach (var step in CheckAlbum(0)) yield return step;
+                    var first = StoryDirector.Instance.scenes.First(s => s && s.index == 1);
+                    var ghost = Object.FindAnyObjectByType<MargaretAI>();
+                    if (ghost) ghost.Calm(120f, player.transform.position);
+                    forward = first.viewPoint.forward;
+                    forward.y = 0f;
+                    forward.Normalize();
+                    camera.PlaceAt(AutoPlaytest.Floor(first.viewPoint.position), forward);
+                    AutoPlaytest.Teleport(player, station.transform.position - forward * 0.9f, forward);
+                    until = Time.time + 0.6f;
+                    while (Time.time < until) yield return null;
+                    station.Interact(room.interactor);
+                    while (station.Current == CameraStation.State.Exposing) yield return null;
+                    Require(station.Current == CameraStation.State.PlateReady && camera.TryPickUp(), "First shot unavailable");
+                    AutoPlaytest.Teleport(player, room.standPoint.position, room.standPoint.forward);
+                    room.Interact(room.interactor);
+                    while (room.Busy || room.viewer.IsOpen || player.InputLocked) yield return null;
+                    Require(first.Current == PastScene.State.Developed && StoryDirector.Instance.DevelopedStoryShots == 1,
+                        "First scene not credited");
+                    foreach (var step in CheckAlbum(1)) yield return step;
+                }
                 ConfirmReset();
                 while (SceneManager.GetActiveScene().name != GameSession.MenuScene) yield return null;
                 Require(!SaveGame.HasSave, "Practice save leaked");
                 Debug.Log("[Practice] PASS " + key);
+            }
+        }
+
+        static IEnumerable CheckAlbum(int count)
+        {
+            var type = typeof(FamilyAlbum).Assembly.GetType("Jam.Gameplay.PocketAlbum");
+            var pocket = Object.FindAnyObjectByType(type);
+            T Field<T>(string name) => (T)type.GetField(name, InstanceHidden).GetValue(pocket);
+            var settings = InputSystem.settings;
+            var routing = settings.editorInputBehaviorInPlayMode;
+            var focus = settings.backgroundBehavior;
+            Keyboard board = null;
+            try
+            {
+                settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+                settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+                board = InputSystem.AddDevice<Keyboard>();
+                foreach (var key in new[] { Key.J, count == 0 ? Key.LeftArrow : Key.RightArrow, Key.J })
+                {
+                    InputSystem.QueueStateEvent(board, new KeyboardState(key));
+                    int frame = Time.frameCount;
+                    while (Time.frameCount < frame + 3) yield return null;
+                    InputSystem.QueueStateEvent(board, new KeyboardState());
+                    frame = Time.frameCount;
+                    while (Time.frameCount < frame + 3) yield return null;
+                    if (key == Key.J) continue;
+                    var photo = Field<UnityEngine.UI.RawImage>("_photograph");
+                    var reference = Field<UnityEngine.UI.RawImage>("_reference");
+                    var title = Field<UnityEngine.UI.Text>("_title").text;
+                    Require(Field<bool>("_open") && Time.timeScale == 0f && Field<int>("_page") == count &&
+                        title.Contains(count + " из 6") && photo.enabled && photo.texture &&
+                        reference.enabled == (count == 1), "Incorrect album page: " + title);
+                    Debug.Log("[Practice] J + " + key + ": " + title);
+                }
+                Require(!Field<bool>("_open") && Time.timeScale == 1f && !AudioListener.pause, "Album stayed open");
+            }
+            finally
+            {
+                if (board != null) InputSystem.RemoveDevice(board);
+                settings.editorInputBehaviorInPlayMode = routing;
+                settings.backgroundBehavior = focus;
             }
         }
 

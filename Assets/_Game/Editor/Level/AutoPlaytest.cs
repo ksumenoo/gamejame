@@ -225,7 +225,7 @@ namespace Jam.EditorTools
             if (m != null) m.Invoke(o, null); else Note($"нет метода {o.GetType().Name}.{name}");
         }
 
-        static Vector3 Floor(Vector3 p)
+        internal static Vector3 Floor(Vector3 p)
         {
             foreach (var h in Physics.RaycastAll(p + Vector3.up * 0.5f, Vector3.down, 6f, ~0, QueryTriggerInteraction.Ignore).OrderBy(h => h.distance))
                 if (h.normal.y > 0.7f && !h.collider.GetComponentInParent<FirstPersonController>() &&
