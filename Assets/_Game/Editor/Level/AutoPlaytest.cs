@@ -294,7 +294,7 @@ namespace Jam.EditorTools
             Calm();
             yield return Sec(0.3f);
             room.Interact(inter);
-            yield return Wait(() => s.Current == PastScene.State.Developed, 10f, $"сцена {s.index}: проявлена");
+            yield return Wait(() => s.Current == PastScene.State.Developed, 27f, $"сцена {s.index}: проявлена");
             yield return Sec(1.5f);
             var viewer = Find<PlateViewer>();
             if (viewer && viewer.IsOpen)
@@ -624,7 +624,10 @@ namespace Jam.EditorTools
             yield return Sec(0.5f);
             Check("верстак принимает пластину", room.CanInteract(inter));
             room.Interact(inter);
-            yield return Wait(() => zero && zero.Current == PastScene.State.Developed, 10f, "нулевая сцена проявлена");
+            yield return Sec(3f);
+            Check("проявка сохраняет пластину до зачёта", room.Busy && inv.Count == 1 && fpc.InputLocked);
+            yield return CapturePrint("05a_tray");
+            yield return Wait(() => zero && zero.Current == PastScene.State.Developed, 27f, "нулевая сцена проявлена");
             yield return Sec(1.8f);
             yield return CapturePrint("05b_zero_developed_viewer");
             Check("учебная проявка без пугающего акцента", viewer && viewer.IsOpen && stings == 0 && firstStorySounds == 0);
@@ -673,7 +676,7 @@ namespace Jam.EditorTools
                 Calm();
                 yield return Sec(0.3f);
                 room.Interact(inter);
-                yield return Wait(() => s.Current == PastScene.State.Developed, 10f, $"сцена {i} проявлена");
+                yield return Wait(() => s.Current == PastScene.State.Developed, 27f, $"сцена {i} проявлена");
                 yield return Sec(1.8f);
                 yield return CapturePrint($"06_s{i}_viewer");
                 Check($"кадр {i}: один скрип только на первой сюжетной проявке", firstStorySounds == 1 && stings == i - 1);

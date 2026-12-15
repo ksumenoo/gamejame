@@ -56,6 +56,8 @@ namespace Jam.Gameplay
 
         [Header("Проявка")]
         [Min(0.1f)] public float developSeconds = 0.8f;
+        public bool interactiveTray = true;
+        Renderer _tray;
 
         [Header("Звук (необязательно)")]
         public AudioSource audioSource;
@@ -97,6 +99,11 @@ namespace Jam.Gameplay
 
         void Start()
         {
+            if (interactiveTray && !Environment.GetCommandLineArgs().Contains("-classic-darkroom"))
+            {
+                var tray = GameObject.Find("DR_podnos2_Cube.003");
+                if (tray) _tray = tray.GetComponent<Renderer>();
+            }
             if (player) _flash = player.GetComponentInChildren<MagnesiumFlash>(true);
             if (roomLight) _roomLightBase = roomLight.intensity;
             if (redLight) redLight.intensity = redIdle;
@@ -148,7 +155,7 @@ namespace Jam.Gameplay
         {
             if (Busy || !inventory || inventory.Count == 0) return;
             Busy = true;
-            var plates = inventory.TakeAll();
+            List<Plate> plates;
             var story = StoryDirector.Instance;
             int previousShots = story ? story.DevelopedStoryShots : 0;
             PastScene developedScene = null;
@@ -158,7 +165,6 @@ namespace Jam.Gameplay
             try
             {
                 if (hand) hand.SetHeld(false);
-                // управление не отнимаем: короткий всплеск красного — и сразу снимок
                 if (audioSource && developClip) audioSource.PlayOneShot(developClip);
                 DevelopStarted?.Invoke(this);
 
@@ -167,7 +173,16 @@ namespace Jam.Gameplay
                     redLight.DOKill();
                     redLight.DOIntensity(redDeveloping, 0.8f).SetLink(gameObject);
                 }
-                await UniTask.Delay(TimeSpan.FromSeconds(developSeconds), cancellationToken: ct);
+                // Keep the entire batch in the inventory until the interactive part succeeds.
+                Plate preview = inventory.Plates.FirstOrDefault(p => story && story.scenes.Any(s =>
+                    s && s.Current == PastScene.State.Visible && p.Scenes.Contains(s.index))) ?? inventory.Plates.Last();
+                if (_tray && player && interactor && hand && hand.eyes && hungPlateMaterial && preview.Image)
+                    await TrayDevelopment.Play(this, _tray, preview.Image, story && story.DevelopedCount > 0, ct);
+                else
+                    await UniTask.Delay(TimeSpan.FromSeconds(developSeconds), cancellationToken: ct);
+                ct.ThrowIfCancellationRequested();
+                if (inventory.Count == 0) return;
+                plates = inventory.TakeAll();
 
                 // тёмные сцены (коридор, проявочная) иначе на пластине — только шум и белый призрак
                 foreach (var plate in plates) AutoLevels(plate.Image);
@@ -192,15 +207,15 @@ namespace Jam.Gameplay
                 }
 
                 if (checkpoint && standPoint) checkpoint.SetCheckpoint(standPoint.position, standPoint.rotation);
+            }
+            finally
+            {
+                Busy = false;
                 if (redLight)
                 {
                     redLight.DOKill();
                     redLight.DOIntensity(redIdle, 1.2f).SetLink(gameObject);
                 }
-            }
-            finally
-            {
-                Busy = false;
             }
 
             PlatesDeveloped?.Invoke(this, plates);
