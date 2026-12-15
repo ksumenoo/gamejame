@@ -194,7 +194,10 @@ namespace Jam.Gameplay
             void Restore()
             {
                 var d = checkpoint;
-                var developed = d.developed.Distinct().OrderBy(i => i).ToList();
+                // StoryDirector orders its own unlocks. Hang the prints in the order they were developed.
+                var developed = new List<int>();
+                foreach (int index in d.developed)
+                    if (!developed.Contains(index)) developed.Add(index);
                 var player = FindAnyObjectByType<FirstPersonController>();
                 var room = FindAnyObjectByType<Darkroom>();
 

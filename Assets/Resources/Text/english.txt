@@ -28,6 +28,7 @@
 Запас магния пополнен: {0}.	Magnesium replenished: {0}.
 Учебный снимок готов. Следующие ракурсы подскажет альбом.	Practice photograph developed. Look in the album for your next shot.
 Снимок добавлен в альбом.	Photograph added to the album.
+Добавлено в альбом: {0}	Photos added to the album: {0}
 Эта сцена уже засчитана. Найдите в альбоме другой ракурс.	You've already captured this scene. Try a different view from the album.
 Пластина не засчитана. Проверьте ракурс и попробуйте снова.	This plate doesn't match the scene. Check the angle and try again.
 Зачтено: {0} · повторов: {1} · нужно переснять: {2}	Accepted: {0} · duplicates: {1} · retakes: {2}

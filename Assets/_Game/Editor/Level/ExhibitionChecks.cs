@@ -294,7 +294,94 @@ namespace Jam.EditorTools
             Debug.Log("[Print] PASS " + directory.FullName);
         }
 
-        static IEnumerable DevelopStoryPrint(int index, string directory)
+        public static void StartBatchChecks() => StartMuted(CheckBatch());
+
+        static IEnumerator CheckBatch()
+        {
+            var prefs = typeof(SaveGame).Assembly.GetType("Jam.GamePrefs");
+            Require((bool)prefs.GetProperty("Exhibition", Hidden).GetValue(null), "Visitor profile required");
+            var key = (string)typeof(SaveGame).GetProperty("KeyData", Hidden).GetValue(null);
+            var original = PlayerPrefs.GetString(key, null);
+            prefs.GetMethod("SetString", Hidden).Invoke(null, new object[] { key, "{\"developed\":[0]}" });
+            GameSession.ContinueGame();
+            while (!StoryDirector.Instance || StoryDirector.Instance.DevelopedCount != 1) yield return null;
+            var room = Object.FindAnyObjectByType<Darkroom>();
+            var order = new[] { 2, 1, 4 };
+            int starts = 0, reveals = 0, stings = 0, batches = 0;
+            var credited = new System.Collections.Generic.List<int>();
+            room.DevelopStarted += _ => starts++;
+            room.PlatesDeveloped += (_, plates) => batches++;
+            room.viewer.FirstStoryRevealed += () => reveals++;
+            room.viewer.Stung += () => stings++;
+            StoryDirector.Instance.PlateDeveloped += (scene, plate) => credited.Add(scene.index);
+            foreach (int index in order)
+            {
+                foreach (var step in TakeStoryShot(index)) yield return step;
+                Require(room.inventory.Plates.Last().Scenes.Contains(index), "Wrong shot " + index);
+                Debug.Log("[Batch] Captured " + index);
+            }
+            var plates = room.inventory.Plates.ToArray();
+            Require(!room.inventory.HasRoom && plates.Length == 3, "Unexpected bag capacity");
+            AutoPlaytest.Teleport(room.player, room.standPoint.position, room.standPoint.forward);
+            room.Interact(room.interactor);
+            room.Interact(room.interactor);
+            Require(room.Busy && room.inventory.Plates.SequenceEqual(plates) && GameObject.Find("DevelopingPrint"),
+                "Plates lost before development");
+            while (room.Busy || room.viewer.IsOpen || room.player.InputLocked) yield return null;
+            Require(starts == 1 && batches == 1 && reveals == 1 && stings == 0 && credited.SequenceEqual(order) &&
+                room.inventory.Count == 0 && SaveGame.HasSave, "Incorrect batch events: " + string.Join(",", credited));
+            Require(PlateCounterUI.Instance.hint.text == "Добавлено в альбом: 3", "Missing batch feedback");
+            var hung = (System.Collections.Generic.List<HungPlate>)typeof(Darkroom).GetField("_hung", InstanceHidden).GetValue(room);
+            Require(hung.Select(h => h.Plate).SequenceEqual(plates), "Wrong rope order");
+            Debug.Log("[Batch] One tray, one first reveal, three credited, original order");
+            GameSession.ReturnToMenu();
+            while (SceneManager.GetActiveScene().name != GameSession.MenuScene) yield return null;
+            GameSession.ContinueGame();
+            while (!StoryDirector.Instance || SaveGame.PendingRestore) yield return null;
+            int frame = Time.frameCount;
+            while (Time.frameCount < frame + 8) yield return null;
+            room = Object.FindAnyObjectByType<Darkroom>();
+            var album = Object.FindAnyObjectByType<FamilyAlbum>();
+            hung = (System.Collections.Generic.List<HungPlate>)typeof(Darkroom).GetField("_hung", InstanceHidden).GetValue(room);
+            Require(hung.Count == 3 && StoryDirector.Instance.DevelopedStoryShots == 3 &&
+                Vector3.Distance(room.player.transform.position, room.standPoint.position) < 1.5f, "Batch checkpoint lost");
+            var marks = Object.FindObjectsByType<Transform>(FindObjectsInactive.Include);
+            for (int i = 0; i < order.Length; i++)
+            {
+                int index = order[i];
+                var slot = album.frames.First(f => f && f.sceneIndex == index);
+                var photo = (Texture)typeof(AlbumFrame).GetProperty("DevelopedPhoto", InstanceHidden).GetValue(slot);
+                var mark = marks.FirstOrDefault(t => t.name == $"TripodMarks_{index:00}");
+                Require(mark && !mark.gameObject.activeSelf && photo && slot.picture &&
+                    PrintPixels(photo).SequenceEqual(PrintPixels(hung[i].Plate.Image)), "Wrong restored print or mark " + index);
+            }
+            ConfirmReset();
+            while (SceneManager.GetActiveScene().name != GameSession.MenuScene) yield return null;
+            Require(PlayerPrefs.GetString(key, null) == original && !SaveGame.HasSave, "Profile leaked");
+            Debug.Log("[Batch] PASS restored rope pixels, album, marks, checkpoint and personal save");
+        }
+
+        static Color32[] PrintPixels(Texture source)
+        {
+            var prev = RenderTexture.active;
+            var target = RenderTexture.GetTemporary(64, 48);
+            var copy = new Texture2D(64, 48, TextureFormat.RGBA32, false);
+            try
+            {
+                Graphics.Blit(source, target);
+                RenderTexture.active = target;
+                copy.ReadPixels(new Rect(0, 0, 64, 48), 0, 0);
+                return copy.GetPixels32();
+            }
+            finally
+            {
+                RenderTexture.active = prev;
+                RenderTexture.ReleaseTemporary(target);
+                Object.Destroy(copy);
+            }
+        }
+
+        static IEnumerable TakeStoryShot(int index)
         {
             var room = Object.FindAnyObjectByType<Darkroom>();
             var camera = Object.FindAnyObjectByType<PortableCamera>();
@@ -313,6 +400,14 @@ namespace Jam.EditorTools
             station.Interact(room.interactor);
             while (station.Current == CameraStation.State.Exposing) yield return null;
             Require(station.Current == CameraStation.State.PlateReady && camera.TryPickUp(), "Shot unavailable " + index);
+        }
+
+        static IEnumerable DevelopStoryPrint(int index, string directory)
+        {
+            foreach (var step in TakeStoryShot(index)) yield return step;
+            var room = Object.FindAnyObjectByType<Darkroom>();
+            var player = room.player;
+            var scene = StoryDirector.Instance.scenes.First(s => s && s.index == index);
             AutoPlaytest.Teleport(player, room.standPoint.position, room.standPoint.forward);
             room.Interact(room.interactor);
             while (room.Busy) yield return null;
@@ -320,7 +415,7 @@ namespace Jam.EditorTools
                 "Scene not credited " + index);
             if (directory != null)
             {
-                until = Time.unscaledTime + room.viewer.developSeconds + 0.6f;
+                float until = Time.unscaledTime + room.viewer.developSeconds + 0.6f;
                 while (Time.unscaledTime < until) yield return null;
                 Require(room.viewer.IsOpen, "Print closed early");
                 string path = System.IO.Path.Combine(directory, "scene" + index + ".png");

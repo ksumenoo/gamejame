@@ -236,7 +236,9 @@ namespace Jam.Gameplay
             if (!ct.IsCancellationRequested && story && !story.AllDeveloped && PlateCounterUI.Instance)
             {
                 string feedback;
-                if (accepted > 0 && repeats == 0 && blanks == 0)
+                if (accepted > 1 && repeats == 0 && blanks == 0)
+                    feedback = string.Format(GameLanguage.Get("Добавлено в альбом: {0}"), accepted);
+                else if (accepted == 1 && repeats == 0 && blanks == 0)
                     feedback = developedScene.index == 0 ? GameLanguage.Get("Учебный снимок готов. Следующие ракурсы подскажет альбом.") : GameLanguage.Get("Снимок добавлен в альбом.");
                 else if (accepted == 0 && blanks == 0)
                     feedback = GameLanguage.Get("Эта сцена уже засчитана. Найдите в альбоме другой ракурс.");
