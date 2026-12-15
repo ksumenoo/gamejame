@@ -170,7 +170,7 @@ namespace Jam.UI
             var creditsBtn = MenuUI.Button(_main, GameLanguage.Get("Титры"), 46, OpenCredits);
             Button quit = null;
 #if !UNITY_WEBGL || UNITY_EDITOR
-            quit = MenuUI.Button(_main, GameLanguage.Get("Выход"), 46, Quit);
+            if (!GamePrefs.Exhibition) quit = MenuUI.Button(_main, GameLanguage.Get("Выход"), 46, Quit);
 #endif
             var language = MenuUI.Button(_main, GameLanguage.English ? "Русский" : "English", 38, () =>
             {
