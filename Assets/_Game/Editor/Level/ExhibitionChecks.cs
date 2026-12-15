@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Linq;
 using System.Reflection;
+using Cysharp.Threading.Tasks;
 using Jam.Gameplay;
 using UnityEditor;
 using UnityEngine;
@@ -25,13 +26,13 @@ namespace Jam.EditorTools
             if (!ok) throw new InvalidOperationException(step);
         }
 
-        public static void StartChecks(bool finale = false, bool scare = false)
+        public static void StartChecks(bool finale = false, bool scare = false, bool transitions = false)
         {
             if (run != null || !Application.isPlaying || !EditorUtility.audioMasterMute ||
                 SceneManager.GetActiveScene().name != GameSession.MenuScene) return;
             background = Application.runInBackground;
             Application.runInBackground = true;
-            run = finale ? CheckFinale(scare) : Check();
+            run = transitions ? CheckTransitions() : finale ? CheckFinale(scare) : Check();
             timeout = EditorApplication.timeSinceStartup + 150;
             EditorApplication.update += Tick;
         }
@@ -152,6 +153,94 @@ namespace Jam.EditorTools
             Debug.Log("[Finale] PASS: menu restored and personal slot untouched");
         }
 
+        const BindingFlags InstanceHidden = BindingFlags.Instance | BindingFlags.NonPublic;
+
+        static void ConfirmReset()
+        {
+            var resets = Object.FindObjectsByType<ExhibitionReset>();
+            Require(resets.Length == 1, "Expected exactly one staff reset controller");
+            typeof(ExhibitionReset).GetField("deadline", InstanceHidden).SetValue(resets[0], Time.unscaledTime + 5f);
+            typeof(ExhibitionReset).GetMethod("Confirm", InstanceHidden).Invoke(resets[0], null);
+        }
+
+        static IEnumerator CheckTransitions()
+        {
+            var prefs = typeof(SaveGame).Assembly.GetType("Jam.GamePrefs");
+            Require((bool)prefs.GetProperty("Exhibition", Hidden).GetValue(null), "Visitor profile required");
+            var key = (string)typeof(SaveGame).GetProperty("KeyData", Hidden).GetValue(null);
+            var original = PlayerPrefs.GetString(key, null);
+            foreach (var state in new[] { "tray", "letter", "chase", "album", "death", "pause", "credits" })
+            {
+                Debug.Log("[Reset] Starting " + state);
+                if (state == "letter") GameSession.StartGame();
+                else
+                {
+                    prefs.GetMethod("SetString", Hidden).Invoke(null, new object[] { key, "{\"developed\":[0,1]}" });
+                    GameSession.ContinueGame();
+                }
+                while (!StoryDirector.Instance || SaveGame.PendingRestore) yield return null;
+                int frame = Time.frameCount;
+                while (Time.frameCount < frame + 6) yield return null;
+                var room = Object.FindAnyObjectByType<Darkroom>();
+                var death = Object.FindAnyObjectByType<DeathAndCheckpoint>();
+                var ghost = death.margaret;
+                Require(StoryDirector.Instance.DevelopedCount == (state == "letter" ? 0 : 2), "Wrong checkpoint");
+                RenderTexture photo = null;
+                switch (state)
+                {
+                    case "tray":
+                        photo = new RenderTexture(32, 32, 0);
+                        photo.Create();
+                        Require(room.inventory.Add(new Jam.Exposure.Plate { Image = photo }), "Inventory full");
+                        room.Interact(room.interactor);
+                        while (!GameObject.Find("DevelopingPrint")) yield return null;
+                        Require(room.Busy && room.player.InputLocked, "Tray inactive");
+                        break;
+                    case "letter":
+                        var intro = Object.FindAnyObjectByType<IntroLetter>();
+                        while (!intro.paper.gameObject.activeInHierarchy ||
+                            !intro.paper.TryGetComponent<CanvasGroup>(out var paper) || paper.alpha < 0.9f)
+                            yield return null;
+                        break;
+                    case "chase":
+                        typeof(MargaretAI).GetMethod("SetState", InstanceHidden).Invoke(ghost, new object[] { MargaretAI.State.Chase });
+                        Require(ghost.Current == MargaretAI.State.Chase && ghost.isActiveAndEnabled, "Chase inactive");
+                        break;
+                    case "album":
+                        var type = typeof(FamilyAlbum).Assembly.GetType("Jam.Gameplay.PocketAlbum");
+                        var pocket = Object.FindAnyObjectByType(type);
+                        type.GetMethod("Open", InstanceHidden).Invoke(pocket, null);
+                        Require((bool)type.GetField("_open", InstanceHidden).GetValue(pocket) && Time.timeScale == 0f, "Album closed");
+                        break;
+                    case "death":
+                        typeof(MargaretAI).GetMethod("Catch", InstanceHidden).Invoke(ghost, null);
+                        while (death.blackout.alpha < 0.8f) yield return null;
+                        Require(death.player.InputLocked, "Death inactive");
+                        break;
+                    case "pause":
+                        Object.FindAnyObjectByType<Jam.UI.PauseMenu>().Open();
+                        Require(Jam.UI.PauseMenu.IsOpen && Time.timeScale == 0f, "Pause inactive");
+                        break;
+                    case "credits":
+                        var credits = Object.FindAnyObjectByType<EndCredits>(FindObjectsInactive.Include);
+                        credits.ShowAsync().Forget();
+                        while (credits.group.alpha < 0.9f) yield return null;
+                        break;
+                }
+                var sources = Object.FindObjectsByType<AudioSource>().Where(s => s.gameObject.scene == room.gameObject.scene).ToArray();
+                ConfirmReset();
+                while (SceneManager.GetActiveScene().name != GameSession.MenuScene) yield return null;
+                frame = Time.frameCount;
+                while (Time.frameCount < frame + 8) yield return null;
+                Require(!room && !StoryDirector.Instance && !Jam.UI.PauseMenu.IsOpen &&
+                    !SaveGame.HasSave && !SaveGame.PendingRestore && PlayerPrefs.GetString(key, null) == original &&
+                    Time.timeScale == 1 && !AudioListener.pause && Cursor.lockState != CursorLockMode.Locked &&
+                    sources.All(s => !s) && !GameObject.Find("DevelopingPrint"), "State leaked after " + state);
+                Require(!photo, "Undeveloped photograph survived reset");
+                Debug.Log("[Reset] PASS " + state);
+            }
+        }
+
         static IEnumerator Check()
         {
             var prefs = typeof(SaveGame).Assembly.GetType("Jam.GamePrefs");
@@ -201,12 +290,8 @@ namespace Jam.EditorTools
                 GameSettings.SetShowHints(false);
                 GameLanguage.Toggle();
                 if (i % 2 == 0) { Time.timeScale = 0; AudioListener.pause = true; }
-                var resets = Object.FindObjectsByType<ExhibitionReset>();
-                Require(resets.Length == 1, "Expected exactly one staff reset controller");
-                const BindingFlags instance = BindingFlags.Instance | BindingFlags.NonPublic;
                 double start = EditorApplication.timeSinceStartup;
-                typeof(ExhibitionReset).GetField("deadline", instance).SetValue(resets[0], Time.unscaledTime + 5f);
-                typeof(ExhibitionReset).GetMethod("Confirm", instance).Invoke(resets[0], null);
+                ConfirmReset();
                 while (SceneManager.GetActiveScene().name != GameSession.MenuScene) yield return null;
                 frame = Time.frameCount;
                 while (Time.frameCount < frame + 5) yield return null;
