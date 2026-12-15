@@ -22,8 +22,7 @@ namespace Jam.Gameplay
 
         public void Interact(Interactor who)
         {
-            bool sharp = Plate.Readings.Any(r => r.IsSharp);
-            _viewer.ShowAsync(Plate, sharp).Forget();
+            _viewer.ShowAsync(Plate, sting: false).Forget();
         }
 
         public void Init(Plate plate, PlateViewer viewer, Material template)

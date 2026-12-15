@@ -553,6 +553,12 @@ namespace Jam.EditorTools
 
             void Calm() { if (margaret && margaret.isActiveAndEnabled) margaret.Calm(600f, fpc.transform.position); }
             void CloseViewer() { if (viewer && viewer.IsOpen) viewer.ForceClose(); }
+            int stings = 0, firstStorySounds = 0;
+            if (viewer)
+            {
+                viewer.Stung += () => stings++;
+                viewer.FirstStoryRevealed += () => firstStorySounds++;
+            }
             Vector3 stand = room.standPoint.position, standFwd = room.standPoint.forward;
 
             // письмо
@@ -607,6 +613,7 @@ namespace Jam.EditorTools
             yield return Wait(() => zero && zero.Current == PastScene.State.Developed, 10f, "нулевая сцена проявлена");
             yield return Sec(1.8f);
             Shot("05b_zero_developed_viewer");
+            Check("учебная проявка без пугающего акцента", viewer && viewer.IsOpen && stings == 0 && firstStorySounds == 0);
             CloseViewer();
             for (int i = 1; i <= 4; i++)
             {
@@ -654,6 +661,7 @@ namespace Jam.EditorTools
                 yield return Wait(() => s.Current == PastScene.State.Developed, 10f, $"сцена {i} проявлена");
                 yield return Sec(1.8f);
                 Shot($"06_s{i}_viewer");
+                Check($"кадр {i}: один скрип только на первой сюжетной проявке", firstStorySounds == 1 && stings == i - 1);
                 CloseViewer();
                 yield return Sec(0.5f);
                 Check($"сцена {i}: дом поменялся (BEFORE скрыт, AFTER виден)", VariantsSwitched(i), Variants(i));

@@ -40,6 +40,7 @@ namespace Jam.Gameplay
         public event Action<Plate> Closed;
         /// <summary>На пластине что-то резкое — момент «ой».</summary>
         public event Action Stung;
+        public event Action FirstStoryRevealed;
 
         Material _mat;
         CancellationTokenSource _cts;
@@ -71,11 +72,11 @@ namespace Jam.Gameplay
         }
 
         /// <summary>Показать пластину и дождаться, пока игрок её закроет.</summary>
-        public async UniTask ShowAsync(Plate plate, bool sting)
+        public async UniTask ShowAsync(Plate plate, bool sting, bool firstStory = false)
         {
             if (plate == null || !plate.Image) return;
             // проявленный снимок показываем прямо, как отпечаток: вверх ногами комнату было не узнать
-            await ShowTextureAsync(plate.Image, sting, false, plate.Blank ? 1.9f : -1f);
+            await ShowTextureAsync(plate.Image, sting, false, plate.Blank ? 1.9f : -1f, firstStory: firstStory);
             Closed?.Invoke(plate);
         }
 
@@ -91,7 +92,7 @@ namespace Jam.Gameplay
 
         /// <summary>Показать любую картинку как пластину (финальная пластина от художников). flip — перевернуть как обскура.</summary>
         /// <param name="clean">Снимок-подсказка: меньше зерна и царапин, без красного акцента — чтобы читалась комната.</param>
-        public async UniTask ShowTextureAsync(Texture texture, bool sting, bool flip, float brightness = -1f, bool clean = false, string caption = null)
+        public async UniTask ShowTextureAsync(Texture texture, bool sting, bool flip, float brightness = -1f, bool clean = false, string caption = null, bool firstStory = false)
         {
             if (!texture || IsOpen) return;
             _cts?.Cancel();
@@ -141,7 +142,8 @@ namespace Jam.Gameplay
                 }
                 await UniTask.Yield(PlayerLoopTiming.Update, ct); // не засчитать то же нажатие как «закрыть»
 
-                if (sting)
+                if (firstStory) FirstStoryRevealed?.Invoke();
+                else if (sting)
                 {
                     if (audioSource && stingClip) audioSource.PlayOneShot(stingClip);
                     Stung?.Invoke();

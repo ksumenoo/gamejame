@@ -150,6 +150,7 @@ namespace Jam.Gameplay
             Busy = true;
             var plates = inventory.TakeAll();
             var story = StoryDirector.Instance;
+            int previousShots = story ? story.DevelopedStoryShots : 0;
             PastScene developedScene = null;
             Plate developedPlate = null;
             int accepted = 0, repeats = 0, blanks = 0;
@@ -208,7 +209,10 @@ namespace Jam.Gameplay
             if (viewer)
             {
                 var toShow = developedPlate ?? plates.LastOrDefault();
-                if (toShow != null) await viewer.ShowAsync(toShow, sting: developedScene != null);
+                bool firstStory = story && previousShots == 0 && story.DevelopedStoryShots > 0;
+                if (toShow != null)
+                    await viewer.ShowAsync(toShow, sting: developedScene && developedScene.index > 0 && !firstStory,
+                        firstStory: firstStory);
             }
 
             if (!ct.IsCancellationRequested && story && !story.AllDeveloped && PlateCounterUI.Instance)

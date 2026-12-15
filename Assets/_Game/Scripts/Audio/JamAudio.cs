@@ -34,6 +34,9 @@ namespace Jam.Audio
         Door[] _houseDoors;
         Door _lastHouseDoor;
         float _nextHouseNoise;
+        float _quietUntil;
+        float _ambientGain = 1f;
+        Darkroom _darkroom;
 
         void Awake()
         {
@@ -123,11 +126,19 @@ namespace Jam.Audio
                 cam.ExposureFinished += (c, _) => Play("shutter_close", c.transform.position);
             }
 
+            _darkroom = FindAnyObjectByType<Darkroom>();
             foreach (var dr in FindObjectsByType<Darkroom>())
-                dr.DevelopStarted += d => Play("develop", d.transform.position);
+                dr.DevelopStarted += d =>
+                {
+                    _nextHouseNoise = Mathf.Max(_nextHouseNoise, Time.time + 10f);
+                    if (!d.audioSource || !d.developClip) Play("develop", d.transform.position);
+                };
 
             foreach (var v in FindObjectsByType<PlateViewer>())
+            {
                 v.Stung += () => Play("sting");
+                v.FirstStoryRevealed += FirstStoryNoise;
+            }
 
             foreach (var f in FindObjectsByType<MagnesiumFlash>())
             {
@@ -163,9 +174,13 @@ namespace Jam.Audio
 
         void Update()
         {
-            if (_ambient && bank) _ambient.volume = (bank.Get("ambient")?.volume ?? 0f) * masterVolume;
+            _ambientGain = Mathf.MoveTowards(_ambientGain, Time.time < _quietUntil ? 0.24f : 1f,
+                Time.deltaTime * (Time.time < _quietUntil ? 6f : 0.65f));
+            if (_ambient && bank) _ambient.volume = (bank.Get("ambient")?.volume ?? 0f) * masterVolume * _ambientGain;
             if (_player && !_player.InputLocked && !Door.GhostMode && !GearPickup.Waiting &&
-                Time.time >= _nextHouseNoise && (!_margaret || _margaret.Current != MargaretAI.State.Chase))
+                Time.time >= _nextHouseNoise && (!_darkroom || !_darkroom.Busy) &&
+                (!StoryDirector.Instance || StoryDirector.Instance.DevelopedCount > 0) &&
+                (!_margaret || _margaret.Current != MargaretAI.State.Chase))
                 PlayHouseNoise();
 
             if (_whisper && _margaret)
@@ -175,6 +190,15 @@ namespace Jam.Audio
                 var e = bank ? bank.Get("margaret_whisper") : null;
                 _whisper.volume = k * k * (e != null ? e.volume : 1f) * masterVolume;
             }
+        }
+
+        void FirstStoryNoise()
+        {
+            if (!_player || !bank || bank.Get("prop_creak") == null) return;
+            _quietUntil = Time.time + 1.15f;
+            _nextHouseNoise = Mathf.Max(_nextHouseNoise, Time.time + 14f);
+            var body = _player.transform;
+            PlayInternal("prop_creak", body.position - body.forward * 1.7f + body.right * 0.8f, 0.75f);
         }
 
         void PlayHouseNoise()
