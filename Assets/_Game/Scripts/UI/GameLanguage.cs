@@ -12,14 +12,28 @@ namespace Jam
         static readonly Dictionary<string, string> resolved = new();
         public static void InvalidateControls() => resolved.Clear();
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetLanguage()
+        {
+            english = null;
+            InvalidateControls();
+        }
+
         public static bool English
         {
             get
             {
                 if (!english.HasValue)
-                    english = PlayerPrefs.GetInt(Preference, Application.systemLanguage == SystemLanguage.Russian ? 0 : 1) != 0;
+                    english = GamePrefs.GetInt(Preference, Application.systemLanguage == SystemLanguage.Russian ? 0 : 1) != 0;
                 return english.Value;
             }
+        }
+
+        internal static void SetExhibitionLanguage()
+        {
+            GamePrefs.SetInt(Preference, 0);
+            ResetLanguage();
+            GameControls.ClearLabels();
         }
 
         public static void Toggle()
@@ -27,8 +41,8 @@ namespace Jam
             english = !English;
             GameControls.ClearLabels();
             InvalidateControls();
-            PlayerPrefs.SetInt(Preference, English ? 1 : 0);
-            PlayerPrefs.Save();
+            GamePrefs.SetInt(Preference, English ? 1 : 0);
+            GamePrefs.Save();
         }
 
         public static string Get(string original)

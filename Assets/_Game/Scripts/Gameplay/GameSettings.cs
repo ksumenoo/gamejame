@@ -22,20 +22,20 @@ namespace Jam.Gameplay
         static readonly int BrightnessId = Shader.PropertyToID("_JamBrightness");
 
         /// <summary>Вся игра, включая голос письма и музыку меню: 0…1.</summary>
-        public static float Master => PlayerPrefs.GetFloat(KeyMaster, 1f);
+        public static float Master => GamePrefs.GetFloat(KeyMaster, 1f);
         /// <summary>Звуковые эффекты игры (JamAudio): 0…1.</summary>
-        public static float Sfx => PlayerPrefs.GetFloat(KeySfx, 1f);
+        public static float Sfx => GamePrefs.GetFloat(KeySfx, 1f);
         /// <summary>Множитель чувствительности мыши: 0,25…3, по умолчанию 1.</summary>
-        public static float Mouse => PlayerPrefs.GetFloat(KeyMouse, 1f);
+        public static float Mouse => GamePrefs.GetFloat(KeyMouse, 1f);
         /// <summary>Музыка меню и титров: 0…1.</summary>
-        public static float Music => PlayerPrefs.GetFloat(KeyMusic, 1f);
+        public static float Music => GamePrefs.GetFloat(KeyMusic, 1f);
         /// <summary>Яркость картинки: 0,6…1,8, по умолчанию 1 (множитель в шейдере вывода кадра).</summary>
-        public static float Brightness => PlayerPrefs.GetFloat(KeyBright, 1f);
+        public static float Brightness => GamePrefs.GetFloat(KeyBright, 1f);
 
         public static event System.Action TextVisibilityChanged;
         static bool? showText, showHints;
-        public static bool ShowText => (showText ??= PlayerPrefs.GetInt("jam.showText", 1) != 0);
-        public static bool ShowHints => (showHints ??= PlayerPrefs.GetInt("jam.showHints", 1) != 0);
+        public static bool ShowText => (showText ??= GamePrefs.GetInt("jam.showText", 1) != 0);
+        public static bool ShowHints => (showHints ??= GamePrefs.GetInt("jam.showHints", 1) != 0);
 
         public static void SetShowText(bool value)
         {
@@ -51,27 +51,27 @@ namespace Jam.Gameplay
 
         static void SaveTextOption(string key, bool value)
         {
-            PlayerPrefs.SetInt(key, value ? 1 : 0);
-            PlayerPrefs.Save();
+            GamePrefs.SetInt(key, value ? 1 : 0);
+            GamePrefs.Save();
             TextVisibilityChanged?.Invoke();
         }
 
-        public static bool Smooth => PlayerPrefs.HasKey(KeySmooth)
-            ? PlayerPrefs.GetInt(KeySmooth) != 0
-            : PlayerPrefs.HasKey(KeyRetro) && PlayerPrefs.GetFloat(KeyRetro) <= 0f;
+        public static bool Smooth => GamePrefs.HasKey(KeySmooth)
+            ? GamePrefs.GetInt(KeySmooth) != 0
+            : GamePrefs.HasKey(KeyRetro) && GamePrefs.GetFloat(KeyRetro) <= 0f;
 
         public static void SetSmooth(bool on)
         {
-            PlayerPrefs.SetInt(KeySmooth, on ? 1 : 0);
-            PlayerPrefs.Save();
+            GamePrefs.SetInt(KeySmooth, on ? 1 : 0);
+            GamePrefs.Save();
             Apply();
         }
 
-        public static void SetMaster(float v) { PlayerPrefs.SetFloat(KeyMaster, Mathf.Clamp01(v)); Apply(); }
-        public static void SetSfx(float v) { PlayerPrefs.SetFloat(KeySfx, Mathf.Clamp01(v)); Apply(); }
-        public static void SetMouse(float v) { PlayerPrefs.SetFloat(KeyMouse, Mathf.Clamp(v, 0.25f, 3f)); Apply(); }
-        public static void SetMusic(float v) { PlayerPrefs.SetFloat(KeyMusic, Mathf.Clamp01(v)); Apply(); }
-        public static void SetBrightness(float v) { PlayerPrefs.SetFloat(KeyBright, Mathf.Clamp(v, 0.6f, 1.8f)); Apply(); }
+        public static void SetMaster(float v) { GamePrefs.SetFloat(KeyMaster, Mathf.Clamp01(v)); Apply(); }
+        public static void SetSfx(float v) { GamePrefs.SetFloat(KeySfx, Mathf.Clamp01(v)); Apply(); }
+        public static void SetMouse(float v) { GamePrefs.SetFloat(KeyMouse, Mathf.Clamp(v, 0.25f, 3f)); Apply(); }
+        public static void SetMusic(float v) { GamePrefs.SetFloat(KeyMusic, Mathf.Clamp01(v)); Apply(); }
+        public static void SetBrightness(float v) { GamePrefs.SetFloat(KeyBright, Mathf.Clamp(v, 0.6f, 1.8f)); Apply(); }
 
         /// <summary>Громкость музыки с учётом настройки — для тех, кто сам ставит громкость своему источнику (титры).</summary>
         public static float MusicVolume(float baseVolume) => baseVolume * Music;
@@ -81,7 +81,11 @@ namespace Jam.Gameplay
         static float s_baseLook = -1f;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() => s_baseLook = -1f;
+        internal static void ResetStatics()
+        {
+            s_baseLook = -1f;
+            showText = showHints = null;
+        }
 
         /// <summary>AfterSceneLoad срабатывает только для первой сцены — дальше применяем на каждую загрузку (меню → игра).</summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
