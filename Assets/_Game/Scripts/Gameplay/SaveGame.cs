@@ -41,15 +41,25 @@ namespace Jam.Gameplay
             public int flash = -1;
         }
 
-        public static bool HasSave => GamePrefs.HasKey(KeyData);
+        public static bool HasSave => ReadCheckpoint() != null;
 
         /// <summary>Следующая загрузка сцены игры — восстановить сохранение, а не начинать с письма.</summary>
         public static bool PendingRestore { get; set; }
 
-        static Data Load()
+        static Data ReadCheckpoint()
         {
-            try { return JsonUtility.FromJson<Data>(GamePrefs.GetString(KeyData, "{}")) ?? new Data(); }
-            catch { return new Data(); }
+            var raw = GamePrefs.GetString(KeyData, null);
+            if (string.IsNullOrWhiteSpace(raw)) return null;
+            Data data;
+            try { data = JsonUtility.FromJson<Data>(raw); }
+            catch (ArgumentException) { return null; }
+            var shots = data?.developed;
+            if (shots == null || !shots.Contains(0) || shots.Any(i => i < 0 || i > 6)) return null;
+            // First four story photos may be taken in any order. Never restore past a locked page.
+            if (shots.Contains(5) && !Enumerable.Range(1, 4).All(shots.Contains)) return null;
+            if (shots.Contains(6) && !shots.Contains(5)) return null;
+            if (data.act2 && !shots.Contains(6)) return null;
+            return data;
         }
 
         static void Store(Data d)
@@ -70,7 +80,7 @@ namespace Jam.Gameplay
         static void OnPlateDeveloped(PastScene scene, Plate plate)
         {
             if (!scene) return;
-            var d = HasSave ? Load() : new Data();
+            var d = ReadCheckpoint() ?? new Data();
             if (!d.developed.Contains(scene.index)) d.developed.Add(scene.index);
             if (plate != null && plate.Image)
             {
@@ -85,7 +95,7 @@ namespace Jam.Gameplay
 
         static void OnAct2Started()
         {
-            var d = HasSave ? Load() : new Data();
+            var d = ReadCheckpoint() ?? new Data();
             d.act2 = true;
             Store(d);
             Debug.Log("[Save] Сохранено: акт 2.");
@@ -116,12 +126,16 @@ namespace Jam.Gameplay
         {
             var s = GamePrefs.GetString(KeyPlate + index, null);
             if (string.IsNullOrEmpty(s)) return null;
+            Texture2D t = null;
             try
             {
-                var t = new Texture2D(2, 2, TextureFormat.RGB24, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp, name = "SavedPlate_" + index };
-                return t.LoadImage(Convert.FromBase64String(s)) ? t : null;
+                var bytes = Convert.FromBase64String(s);
+                t = new Texture2D(2, 2, TextureFormat.RGB24, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp, name = "SavedPlate_" + index };
+                if (t.LoadImage(bytes)) return t;
             }
-            catch { return null; }
+            catch (Exception e) { Debug.LogWarning($"[Save] Не читается снимок {index}: {e.Message}"); }
+            if (t) UnityEngine.Object.Destroy(t);
+            return null;
         }
 
         // ---------------- подключение к сцене игры ----------------
@@ -138,9 +152,9 @@ namespace Jam.Gameplay
         static void OnSceneLoaded(Scene s, LoadSceneMode mode)
         {
             if (!UnityEngine.Object.FindAnyObjectByType<StoryDirector>() || UnityEngine.Object.FindAnyObjectByType<Hook>()) return;
-            bool restore = PendingRestore && HasSave;
+            var checkpoint = PendingRestore ? ReadCheckpoint() : null;
             PendingRestore = false;
-            if (restore)
+            if (checkpoint != null)
             {
                 var intro = UnityEngine.Object.FindAnyObjectByType<IntroLetter>(FindObjectsInactive.Include);
                 if (intro)
@@ -149,13 +163,13 @@ namespace Jam.Gameplay
                     if (intro.group) { intro.group.alpha = 0f; intro.group.blocksRaycasts = false; }
                 }
             }
-            new GameObject("SaveGame").AddComponent<Hook>().restore = restore;
+            new GameObject("SaveGame").AddComponent<Hook>().checkpoint = checkpoint;
         }
 
         /// <summary>Живёт в сцене игры: подписывается на проявку и, если надо, восстанавливает сохранение.</summary>
         class Hook : MonoBehaviour
         {
-            public bool restore;
+            public Data checkpoint;
             StoryDirector _story;
             Act2Director _act2;
 
@@ -165,7 +179,7 @@ namespace Jam.Gameplay
                 _act2 = FindAnyObjectByType<Act2Director>();
                 if (_story) _story.PlateDeveloped += OnPlateDeveloped;
                 if (_act2) _act2.Started += OnAct2Started;
-                if (!restore) yield break;
+                if (checkpoint == null) yield break;
                 // альбом рисует подсказки кадром позже, обскура на верстаке ставится при загрузке — даём всему встать
                 for (int i = 0; i < 3; i++) yield return null;
                 Restore();
@@ -179,7 +193,7 @@ namespace Jam.Gameplay
 
             void Restore()
             {
-                var d = Load();
+                var d = checkpoint;
                 var developed = d.developed.Distinct().OrderBy(i => i).ToList();
                 var player = FindAnyObjectByType<FirstPersonController>();
                 var room = FindAnyObjectByType<Darkroom>();
