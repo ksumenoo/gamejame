@@ -27,6 +27,7 @@ namespace Jam.Audio
         public float whisperFar = 10f;
 
         readonly List<AudioSource> _pool = new();
+        readonly Dictionary<string, int> _lastClip = new();
         int _next;
         AudioSource _ambient, _whisper;
         MargaretAI _margaret;
@@ -37,6 +38,8 @@ namespace Jam.Audio
         float _quietUntil;
         float _ambientGain = 1f;
         Darkroom _darkroom;
+        float _nextBoard;
+        Vector2Int? _lastBoard;
 
         void Awake()
         {
@@ -77,11 +80,30 @@ namespace Jam.Audio
         {
             var e = bank ? bank.Get(key) : null;
             if (e == null || e.clips.Count == 0) return;
-            var clip = e.clips[Random.Range(0, e.clips.Count)];
+            int count = e.clips.Count;
+            int index;
+            if (count > 1 && _lastClip.TryGetValue(key, out int previous) && previous < count)
+            {
+                index = Random.Range(0, count - 1);
+                if (index >= previous) index++;
+            }
+            else index = Random.Range(0, count);
+            var clip = e.clips[index];
             if (!clip) return;
+            _lastClip[key] = index;
 
-            var src = _pool[_next];
-            _next = (_next + 1) % _pool.Count;
+            // Moving an active source would drag the previous sound into a different room.
+            int slot = _next;
+            for (int i = 0; i < _pool.Count; i++)
+            {
+                int candidate = (_next + i) % _pool.Count;
+                if (_pool[candidate].isPlaying) continue;
+                slot = candidate;
+                break;
+            }
+            var src = _pool[slot];
+            if (src.isPlaying) src.Stop();
+            _next = (slot + 1) % _pool.Count;
             Setup(src, e, position);
             src.pitch = 1f + Random.Range(-e.pitchJitter, e.pitchJitter);
             src.PlayOneShot(clip, e.volume * masterVolume * volumeScale);
@@ -118,7 +140,7 @@ namespace Jam.Audio
         void Hook()
         {
             _player = FindAnyObjectByType<FirstPersonController>();
-            if (_player) _player.Footstep += p => PlayInternal("footstep", p.transform.position, p.IsSneaking ? 0.22f : 1f);
+            if (_player) _player.Footstep += Footstep;
 
             foreach (var cam in FindObjectsByType<ObscuraCamera>())
             {
@@ -190,6 +212,23 @@ namespace Jam.Audio
                 var e = bank ? bank.Get("margaret_whisper") : null;
                 _whisper.volume = k * k * (e != null ? e.volume : 1f) * masterVolume;
             }
+        }
+
+        // The same short sections of the wooden floor creak on each visit.
+        void Footstep(FirstPersonController player)
+        {
+            Vector3 p = player.transform.position;
+            PlayInternal("footstep", p, player.IsSneaking ? 0.22f : 1f);
+            if (Door.GhostMode || (_darkroom && (_darkroom.PlayerInside || _darkroom.Busy)) ||
+                (_margaret && _margaret.Current == MargaretAI.State.Chase)) return;
+            var board = new Vector2Int(Mathf.FloorToInt(p.x / 1.6f), Mathf.FloorToInt(p.z / 0.55f));
+            if (board == _lastBoard) return;
+            _lastBoard = board;
+            if (Time.time < _nextBoard || Time.time < _quietUntil ||
+                ((board.x * 31 + board.y * 13) & 7) != 2) return;
+            _nextBoard = Time.time + 3.5f;
+            _nextHouseNoise = Mathf.Max(_nextHouseNoise, Time.time + 4f);
+            PlayInternal("prop_creak", p, player.IsSneaking ? 0.055f : Random.Range(0.13f, 0.21f));
         }
 
         void FirstStoryNoise()
