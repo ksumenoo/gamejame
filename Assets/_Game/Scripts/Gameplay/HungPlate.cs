@@ -17,7 +17,7 @@ namespace Jam.Gameplay
         static readonly int BaseMap = Shader.PropertyToID("_BaseMap");
         static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
 
-        public string Prompt => "Рассмотреть пластину";
+        public string Prompt => GameLanguage.Get("Рассмотреть пластину");
         public bool CanInteract(Interactor who) => _viewer && !_viewer.IsOpen && Plate != null;
 
         public void Interact(Interactor who)

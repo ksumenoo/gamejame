@@ -142,8 +142,8 @@ namespace Jam.Gameplay
             get
             {
                 if (Done || !Candelabra.GhostMode) return "";
-                string what = kind switch { Kind.Wardrobe => "Опрокинуть шкаф", Kind.Chair => "Опрокинуть стул", Kind.Pumpkin => "Разбить тыкву", _ => "Смахнуть посуду" };
-                return _hold > 0f ? $"{what}… {Mathf.RoundToInt(_hold / holdSeconds * 100f)}%" : what + " (держать E)";
+                string what = kind switch { Kind.Wardrobe => GameLanguage.Get("Опрокинуть шкаф"), Kind.Chair => GameLanguage.Get("Опрокинуть стул"), Kind.Pumpkin => GameLanguage.Get("Разбить тыкву"), _ => GameLanguage.Get("Смахнуть посуду") };
+                return _hold > 0f ? $"{what}… {Mathf.RoundToInt(_hold / holdSeconds * 100f)}%" : what + GameLanguage.Get(" (держать E)");
             }
         }
 

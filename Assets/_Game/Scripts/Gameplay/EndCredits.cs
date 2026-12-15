@@ -32,6 +32,7 @@ namespace Jam.Gameplay
 
         void Awake()
         {
+            GameTextVisibility.Track(text);
             if (group) group.alpha = 0f;
         }
 
@@ -42,7 +43,7 @@ namespace Jam.Gameplay
             var lines = raw.Replace("\r", "").Trim().Split('\n');
             for (int i = 0; i < lines.Length; i++)
             {
-                string l = lines[i].Trim();
+                string l = GameLanguage.Get(lines[i].Trim());
                 if (i == 0) { sb.Append("<size=96>").Append(l).Append("</size>\n"); continue; }
                 if (l.Length == 0) { sb.Append('\n'); continue; }
                 if (l.StartsWith("#"))
@@ -112,9 +113,7 @@ namespace Jam.Gameplay
             float endY = h - 30f;
             while (rt && rt.anchoredPosition.y < endY)
             {
-                var kb = UnityEngine.InputSystem.Keyboard.current;
-                var mouse = UnityEngine.InputSystem.Mouse.current;
-                bool fast = (kb != null && (kb.spaceKey.isPressed || kb.eKey.isPressed)) || (mouse != null && mouse.leftButton.isPressed);
+                bool fast = GameControls.Held(Command.FastCredits) || GameControls.Held(Command.Use) || GameControls.Held(Command.Flash);
                 float y = rt.anchoredPosition.y + scrollSpeed * (fast ? 6f : 1f) * Time.unscaledDeltaTime;
                 rt.anchoredPosition = new Vector2(0f, Mathf.Min(y, endY));
                 await UniTask.Yield(PlayerLoopTiming.Update, destroyCancellationToken);

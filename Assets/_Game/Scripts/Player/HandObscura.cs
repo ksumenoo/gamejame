@@ -61,7 +61,6 @@ namespace Jam.Player
         Camera _cam;
         RenderTexture _rt;
         Material _mat;
-        InputAction _aim;
         FirstPersonController _fpc;
         Sequence _seq;
         float _timer;
@@ -121,20 +120,16 @@ namespace Jam.Player
                 handModel.localPosition = _handDownPos;
             }
 
-            _aim = new InputAction("Obscura", InputActionType.Button, "<Mouse>/rightButton");
         }
 
-        void OnEnable() => _aim.Enable();
 
         void OnDisable()
         {
-            _aim.Disable();
             if (IsHeld) SetHeld(false);
         }
 
         void OnDestroy()
         {
-            _aim.Dispose();
             _seq?.Kill();
             if (_rt) { _rt.Release(); Destroy(_rt); }
             if (_mat) Destroy(_mat);
@@ -143,7 +138,7 @@ namespace Jam.Player
         void Update()
         {
             bool locked = _fpc && _fpc.InputLocked;
-            bool want = (_aim.IsPressed() || Time.time < _demoUntil) && !locked;
+            bool want = (GameControls.Held(Command.Obscura) || Time.time < _demoUntil) && !locked;
             if (want != IsHeld) SetHeld(want);
 
             if (!IsHeld) return;

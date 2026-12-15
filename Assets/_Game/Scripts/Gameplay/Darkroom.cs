@@ -69,20 +69,35 @@ namespace Jam.Gameplay
 
         readonly List<HungPlate> _hung = new();
         float _roomLightBase;
+        MagnesiumFlash _flash;
 
-        public string Prompt => Busy ? "Проявка…"
-            : inventory && inventory.Count > 0 ? $"Проявить пластины ({inventory.Count})"
-            : "Нет пластин";
+        bool HasPlates => inventory && inventory.Count > 0;
+        bool CanUseMagnesiumSupply => _flash && _flash.isActiveAndEnabled && !Door.GhostMode;
+        bool NeedsMagnesium => CanUseMagnesiumSupply && _flash.Charges < _flash.maxCharges;
 
-        public bool CanInteract(Interactor who) => !Busy && inventory && inventory.Count > 0;
+        public string Prompt => Busy ? GameLanguage.Get("Проявка…")
+            : HasPlates ? string.Format(GameLanguage.Get("Проявить пластины ({0})"), inventory.Count)
+            : NeedsMagnesium ? GameLanguage.Get("Пополнить запас магния")
+            : CanUseMagnesiumSupply ? GameLanguage.Get("Запас магния полон")
+            : GameLanguage.Get("Нет пластин");
+
+        public bool CanInteract(Interactor who) => !Busy && (HasPlates || NeedsMagnesium);
 
         public void Interact(Interactor who)
         {
-            if (CanInteract(who)) DevelopAsync(destroyCancellationToken).Forget();
+            if (!CanInteract(who)) return;
+            if (HasPlates)
+            {
+                DevelopAsync(destroyCancellationToken).Forget();
+                return;
+            }
+            _flash.AddCharges(_flash.maxCharges - _flash.Charges);
+            if (PlateCounterUI.Instance) PlateCounterUI.Instance.ShowHint(string.Format(GameLanguage.Get("Запас магния пополнен: {0}."), _flash.Charges));
         }
 
         void Start()
         {
+            if (player) _flash = player.GetComponentInChildren<MagnesiumFlash>(true);
             if (roomLight) _roomLightBase = roomLight.intensity;
             if (redLight) redLight.intensity = redIdle;
         }
@@ -90,13 +105,12 @@ namespace Jam.Gameplay
         float _redRangeBase = -1f;
         float _nextBeacon;
 
-        /// <summary>Без текста: в сумке есть пластина — красный свет проявочной зовёт из коридора.</summary>
+        /// <summary>Красный свет зовёт за обскурой, на проявку или за магнием, когда заряды закончились.</summary>
         void UpdateCalling()
         {
             if (!redLight || Busy) return;
             if (_redRangeBase < 0f) _redRangeBase = redLight.range;
-            // зовёт, пока камеры ждут на верстаке, и когда в сумке есть что проявить
-            bool calling = ((inventory && inventory.Count > 0) || GearPickup.Waiting) && !PlayerInside;
+            bool calling = (HasPlates || GearPickup.Waiting || (CanUseMagnesiumSupply && _flash.Charges == 0)) && !PlayerInside;
             float targetI = calling ? redCalling * (0.75f + 0.25f * Mathf.Sin(Time.time * 2.2f)) : redIdle;
             float targetR = calling ? redCallingRange : _redRangeBase;
             redLight.intensity = Mathf.MoveTowards(redLight.intensity, targetI, Time.deltaTime * 2f);
@@ -135,8 +149,10 @@ namespace Jam.Gameplay
             if (Busy || !inventory || inventory.Count == 0) return;
             Busy = true;
             var plates = inventory.TakeAll();
+            var story = StoryDirector.Instance;
             PastScene developedScene = null;
             Plate developedPlate = null;
+            int accepted = 0, repeats = 0, blanks = 0;
 
             try
             {
@@ -157,14 +173,21 @@ namespace Jam.Gameplay
 
                 foreach (var plate in plates)
                 {
-                    var scene = StoryDirector.Instance ? StoryDirector.Instance.TryDevelop(plate) : null;
-                    plate.Blank = scene == null && plate.Scenes.Count == 0;
-                    Hang(plate);
-                    if (scene && !developedScene)
+                    var scene = story ? story.TryDevelop(plate) : null;
+                    bool repeat = !scene && (plate.AlreadyDeveloped || plate.Scenes.Count > 0);
+                    plate.Blank = !scene && !repeat;
+                    if (scene)
                     {
-                        developedScene = scene;
-                        developedPlate = plate;
+                        accepted++;
+                        if (!developedScene)
+                        {
+                            developedScene = scene;
+                            developedPlate = plate;
+                        }
                     }
+                    else if (repeat) repeats++;
+                    else blanks++;
+                    Hang(plate);
                 }
 
                 if (checkpoint && standPoint) checkpoint.SetCheckpoint(standPoint.position, standPoint.rotation);
@@ -187,6 +210,20 @@ namespace Jam.Gameplay
                 var toShow = developedPlate ?? plates.LastOrDefault();
                 if (toShow != null) await viewer.ShowAsync(toShow, sting: developedScene != null);
             }
+
+            if (!ct.IsCancellationRequested && story && !story.AllDeveloped && PlateCounterUI.Instance)
+            {
+                string feedback;
+                if (accepted > 0 && repeats == 0 && blanks == 0)
+                    feedback = developedScene.index == 0 ? GameLanguage.Get("Учебный снимок готов. Следующие ракурсы подскажет альбом.") : GameLanguage.Get("Снимок добавлен в альбом.");
+                else if (accepted == 0 && blanks == 0)
+                    feedback = GameLanguage.Get("Эта сцена уже засчитана. Найдите в альбоме другой ракурс.");
+                else if (accepted == 0 && repeats == 0)
+                    feedback = GameLanguage.Get("Пластина не засчитана. Проверьте ракурс и попробуйте снова.");
+                else
+                    feedback = string.Format(GameLanguage.Get("Зачтено: {0} · повторов: {1} · нужно переснять: {2}"), accepted, repeats, blanks);
+                PlateCounterUI.Instance.ShowHint(feedback);
+            }
         }
 
         /// <summary>
@@ -197,10 +234,15 @@ namespace Jam.Gameplay
         {
             if (!rt) return;
             var prev = RenderTexture.active;
-            RenderTexture.active = rt;
+            // Считаем гистограмму в экранных тонах и для HDR-накопителя, и для ARGB32.
+            var display = RenderTexture.GetTemporary(rt.width, rt.height, 0,
+                RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            Graphics.Blit(rt, display);
+            RenderTexture.active = display;
             var t = new Texture2D(rt.width, rt.height, TextureFormat.RGBA32, false);
             t.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
             RenderTexture.active = prev;
+            RenderTexture.ReleaseTemporary(display);
             var px = t.GetPixels32();
             var hist = new int[256];
             foreach (var c in px) hist[(c.r * 77 + c.g * 150 + c.b * 29) >> 8]++;
@@ -212,14 +254,14 @@ namespace Jam.Gameplay
             }
             int lo = Pct(0.01f), hi = Pct(0.96f), mid = Pct(0.5f);
             if (hi - lo < 10) { Destroy(t); return; } // ровный кадр — не трогаем
-            // тёмный кадр с парой ярких пятен (красный свет, свеча): растяжка по светлым почти ничего не даёт —
-            // тогда тянем по середине тонов, яркие пятна пусть уходят в белое
-            float gain = Mathf.Min(5f, Mathf.Max(235f / (hi - lo), 105f / Mathf.Max(1, mid - lo)));
+            // Поднимаем середину тонов плавно до белой точки: на редких светлых
+            // фигурах должны сохраниться черты лица и складки одежды.
+            float gamma = Mathf.Lerp(0.70f, 1f, Mathf.Clamp01((mid - lo) / 105f));
             var lut = new byte[256];
             for (int i = 0; i < 256; i++)
             {
-                float v = Mathf.Clamp01(((i - lo) * gain + 8f) / 255f);
-                lut[i] = (byte)Mathf.RoundToInt(Mathf.Pow(v, 0.85f) * 255f); // средние тона чуть светлее
+                float v = Mathf.Clamp01((float)(i - lo) / (255 - lo));
+                lut[i] = (byte)Mathf.RoundToInt(Mathf.Pow(v, gamma) * 255f);
             }
             for (int i = 0; i < px.Length; i++) { var c = px[i]; px[i] = new Color32(lut[c.r], lut[c.g], lut[c.b], c.a); }
             t.SetPixels32(px);

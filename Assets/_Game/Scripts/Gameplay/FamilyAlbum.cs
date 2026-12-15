@@ -34,24 +34,47 @@ namespace Jam.Gameplay
             "У дверей проявочной.",
         };
 
-        readonly List<RenderTexture> _rts = new();
+        readonly List<Texture> _ownedPhotos = new();
         /// <summary>Последняя проявленная пластина (копия) — запасная финальная пластина акта 2.</summary>
         public Texture LastDeveloped { get; private set; }
+        internal PastScene ViewedReference { get; private set; }
+        internal Texture TutorialPhoto { get; private set; }
+        internal bool PocketAvailable { get; private set; }
+        internal int DevelopedStoryShots => _story ? _story.DevelopedStoryShots : 0;
+        internal PastScene Shot(int index) => _story ? _story.FindShot(index) : null;
+        internal string UnlockHint(int index) => _story ? _story.ShotUnlockHint(index) : GameLanguage.Get("Снимок пока недоступен.");
+        bool _shownPocketHint;
+        StoryDirector _story;
         static readonly int Ps1UnlitId = Shader.PropertyToID("_PS1Unlit");
 
         System.Collections.IEnumerator Start()
         {
             if (frames.Count == 0) frames = GetComponentsInChildren<AlbumFrame>(true).OrderBy(f => f.sceneIndex).ToList();
+            _story = StoryDirector.Instance;
+            if (_story)
+            {
+                _story.SceneDeveloped += UnlockAfterTutorial;
+                _story.PlateDeveloped += OnDeveloped;
+            }
             // кадр подождать: двери открываются в своём Start — иначе на снимке с точки у двери будет закрытая створка
             yield return null;
             RenderHints();
-            if (StoryDirector.Instance) StoryDirector.Instance.PlateDeveloped += OnDeveloped;
+            gameObject.AddComponent<PocketAlbum>().Initialize(this);
         }
 
         void OnDestroy()
         {
-            if (StoryDirector.Instance) StoryDirector.Instance.PlateDeveloped -= OnDeveloped;
-            foreach (var rt in _rts) if (rt) { rt.Release(); Destroy(rt); }
+            if (_story)
+            {
+                _story.SceneDeveloped -= UnlockAfterTutorial;
+                _story.PlateDeveloped -= OnDeveloped;
+            }
+            foreach (var photo in _ownedPhotos)
+            {
+                if (!photo) continue;
+                if (photo is RenderTexture rt) rt.Release();
+                Destroy(photo);
+            }
         }
 
         void RenderHints()
@@ -97,7 +120,7 @@ namespace Jam.Gameplay
                     name = $"AlbumHint_{f.sceneIndex}",
                 };
                 rt.Create();
-                _rts.Add(rt);
+                _ownedPhotos.Add(rt);
                 go.transform.SetPositionAndRotation(scene.viewPoint.position, scene.viewPoint.rotation);
                 var request = new UniversalRenderPipeline.SingleCameraRequest { destination = rt };
                 if (UnityEngine.Rendering.RenderPipeline.SupportsRenderRequest(cam, request))
@@ -120,8 +143,7 @@ namespace Jam.Gameplay
 
         void OnDeveloped(PastScene scene, Plate plate)
         {
-            var f = frames.FirstOrDefault(x => x && x.sceneIndex == scene.index);
-            if (!f || plate == null || !plate.Image) return;
+            if (plate == null || !plate.Image) return;
             // своя копия: пластину на верёвке потом могут снять и освободить
             var rt = new RenderTexture(plate.Image.width, plate.Image.height, 0, RenderTextureFormat.ARGB32)
             {
@@ -130,25 +152,68 @@ namespace Jam.Gameplay
             };
             rt.Create();
             Graphics.Blit(plate.Image, rt);
-            _rts.Add(rt);
-            f.SetDeveloped(rt);
-            LastDeveloped = rt;
+            StorePhoto(scene.index, rt);
         }
 
-        /// <summary>Продолжение из сохранения: снимок сцены сразу в рамке.</summary>
+        void UnlockAfterTutorial(PastScene scene)
+        {
+            if (scene && scene.index == 0) PocketAvailable = true;
+        }
+
         public void RestoreDeveloped(int sceneIndex, Texture tex)
         {
-            var f = frames.FirstOrDefault(x => x && x.sceneIndex == sceneIndex);
-            if (!f || !tex) return;
-            f.SetDeveloped(tex);
+            if (tex) StorePhoto(sceneIndex, tex);
+        }
+
+        internal void RestorePocketAccess() => PocketAvailable = true;
+
+        void StorePhoto(int sceneIndex, Texture tex)
+        {
+            _ownedPhotos.Add(tex);
+            if (sceneIndex == 0)
+            {
+                TutorialPhoto = tex;
+                return;
+            }
+
+            var frame = frames.Find(f => f && f.sceneIndex == sceneIndex);
+            if (!frame) return;
+            frame.SetDeveloped(tex);
             LastDeveloped = tex;
         }
 
-        public void Show(Texture tex, bool developed, int sceneIndex = 0)
+        internal void ViewReference(int sceneIndex)
         {
-            string caption = sceneIndex >= 1 && sceneIndex <= captions.Length ? captions[sceneIndex - 1] : null;
-            if (viewer && tex && !viewer.IsOpen)
-                viewer.ShowTextureAsync(tex, false, false, developed ? -1f : 1.15f, clean: !developed, caption: caption).Forget(); // отпечаток — прямой
+            var scene = PastScene.All.Find(s => s && s.index == sceneIndex && s.Current == PastScene.State.Visible);
+            if (scene) ViewedReference = scene;
+        }
+
+        internal string Caption(int sceneIndex) =>
+            sceneIndex >= 1 && sceneIndex <= captions.Length ? GameLanguage.Get(captions[sceneIndex - 1]) : null;
+
+        internal async void ShowFrame(AlbumFrame frame)
+        {
+            if (!frame.IsAvailable)
+            {
+                string message = UnlockHint(frame.sceneIndex);
+                if (TakePocketHint()) message += GameLanguage.Get("\nJ — открыть альбом");
+                CenterHint.Show(message);
+                return;
+            }
+            bool developed = frame.DevelopedPhoto;
+            Texture tex = developed ? frame.DevelopedPhoto : frame.ReferencePhoto;
+            if (!viewer || !tex || viewer.IsOpen) return;
+            if (!developed) ViewReference(frame.sceneIndex);
+            await viewer.ShowTextureAsync(tex, false, false, developed ? -1f : 1.15f,
+                clean: !developed, caption: Caption(frame.sceneIndex));
+            if (this && isActiveAndEnabled && TakePocketHint()) CenterHint.Show(GameLanguage.Get("J — открыть альбом"));
+        }
+
+        bool TakePocketHint()
+        {
+            if (!PocketAvailable || _shownPocketHint) return false;
+            _shownPocketHint = true;
+            return true;
         }
     }
 }

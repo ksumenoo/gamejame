@@ -18,8 +18,20 @@ namespace Jam.Gameplay
     /// </summary>
     public static class SaveGame
     {
-        const string KeyData = "jam.save.v1";
-        const string KeyPlate = "jam.save.plate.";
+        static string KeyData => SavePrefix + "v1";
+        static string KeyPlate => SavePrefix + "plate.";
+
+#if UNITY_EDITOR
+        const string PlaytestSlot = "Jam.AutoPlaytest.SaveSlot";
+        static string SavePrefix => UnityEditor.SessionState.GetBool(PlaytestSlot, false) ? "jam.playtest.save." : "jam.save.";
+        public static void UsePlaytestSlot(bool enabled)
+        {
+            if (enabled) UnityEditor.SessionState.SetBool(PlaytestSlot, true);
+            else UnityEditor.SessionState.EraseBool(PlaytestSlot);
+        }
+#else
+        const string SavePrefix = "jam.save.";
+#endif
 
         [Serializable]
         class Data
@@ -179,12 +191,14 @@ namespace Jam.Gameplay
                 if (_story) _story.Restore(developed);
 
                 var album = FindAnyObjectByType<FamilyAlbum>();
+                if (album && developed.Count > 0) album.RestorePocketAccess();
                 foreach (var i in developed)
                 {
                     var tex = LoadPlate(i);
                     if (!tex) continue;
                     if (album) album.RestoreDeveloped(i, tex);
                     if (room) room.HangRestored(tex);
+                    if (!album) Destroy(tex);
                 }
 
                 var flash = FindAnyObjectByType<MagnesiumFlash>();
@@ -199,6 +213,7 @@ namespace Jam.Gameplay
                 if (margaret && player && margaret.isActiveAndEnabled) margaret.Calm(8f, player.transform.position);
 
                 if (d.act2 && _act2) _act2.DebugJump(); // тот же вход в акт 2, что после перелома: потолок, Маргарет рядом
+                else if (_story && _story.AllDeveloped) _story.ResumeTwist();
                 Debug.Log($"[Save] Продолжение: проявлены {string.Join(", ", developed)}{(d.act2 ? ", акт 2" : "")}.");
             }
         }

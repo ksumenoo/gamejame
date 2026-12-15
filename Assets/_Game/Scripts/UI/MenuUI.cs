@@ -1,4 +1,5 @@
 using System;
+using Jam.Gameplay;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.UI;
@@ -237,28 +238,61 @@ namespace Jam.UI
         }
 
         /// <summary>Панель настроек — одна и та же в меню и в паузе.</summary>
-        public static RectTransform Settings(Transform parent, float x, float top, Action onBack)
+        public static RectTransform Settings(Transform parent, float x, float top, Action onBack, Action previewChanged = null)
         {
             var col = Column(parent, "Settings", x, top, 820f);
-            Label(col, "Настройки", 64, Paper, Bold, 110f);
-            Slider(col, "Общая громкость", 0f, 1f, Jam.Gameplay.GameSettings.Master, Jam.Gameplay.GameSettings.SetMaster);
-            Slider(col, "Музыка", 0f, 1f, Jam.Gameplay.GameSettings.Music, Jam.Gameplay.GameSettings.SetMusic);
-            Slider(col, "Звуки", 0f, 1f, Jam.Gameplay.GameSettings.Sfx, Jam.Gameplay.GameSettings.SetSfx);
-            Slider(col, "Чувствительность мыши", 0.25f, 3f, Jam.Gameplay.GameSettings.Mouse, Jam.Gameplay.GameSettings.SetMouse);
-            Slider(col, "Яркость", 0.6f, 1.8f, Jam.Gameplay.GameSettings.Brightness, Jam.Gameplay.GameSettings.SetBrightness);
-            Spacer(col, 10f);
-            // переключатель-кнопка: текст сам показывает, что включено
-            Text smoothText = null;
-            string SmoothLabel() => "Сглаженная картинка: " + (Jam.Gameplay.GameSettings.Smooth ? "вкл" : "выкл");
-            var smooth = Button(col, SmoothLabel(), 34, () =>
+            col.anchorMin = col.anchorMax = new Vector2(0f, 1f);
+            col.anchoredPosition = new Vector2(x, -24f);
+            col.GetComponent<VerticalLayoutGroup>().spacing = 8f;
+            Label(col, GameLanguage.Get("Настройки"), 64, Paper, Bold, 110f);
+            Slider(col, GameLanguage.Get("Общая громкость"), 0f, 1f, Jam.Gameplay.GameSettings.Master, Jam.Gameplay.GameSettings.SetMaster);
+            Slider(col, GameLanguage.Get("Музыка"), 0f, 1f, Jam.Gameplay.GameSettings.Music, Jam.Gameplay.GameSettings.SetMusic);
+            Slider(col, GameLanguage.Get("Звуки"), 0f, 1f, Jam.Gameplay.GameSettings.Sfx, Jam.Gameplay.GameSettings.SetSfx);
+            Slider(col, GameLanguage.Get("Чувствительность мыши"), 0.25f, 3f, Jam.Gameplay.GameSettings.Mouse, Jam.Gameplay.GameSettings.SetMouse);
+            GraphicsSlider(GameLanguage.Get("Яркость"), 0.6f, 1.8f, GameSettings.Brightness, GameSettings.SetBrightness);
+            string SmoothLabel() => (GameLanguage.English ? "Smoothing: " : "Сглаживание: ") +
+                (GameSettings.Smooth ? (GameLanguage.English ? "On" : "Вкл.") : (GameLanguage.English ? "Off" : "Выкл."));
+            Button smoothing = null;
+            smoothing = Button(col, SmoothLabel(), 34, () =>
             {
-                Jam.Gameplay.GameSettings.SetSmooth(!Jam.Gameplay.GameSettings.Smooth);
-                if (smoothText) smoothText.text = SmoothLabel();
+                GameSettings.SetSmooth(!GameSettings.Smooth);
+                smoothing.GetComponent<Text>().text = SmoothLabel();
+                previewChanged?.Invoke();
             });
-            smoothText = smooth.GetComponentInChildren<Text>();
-            Spacer(col, 20f);
-            Button(col, "Назад", 44, onBack);
+            smoothing.name = "Smoothing";
+            Label(col, GameLanguage.English
+                ? "Smoothing removes dithering and keeps geometry steady."
+                : "Сглаживание отключает рябь и дрожание геометрии.", 26, Paper, height: 62f);
+            ToggleTextOption("Подсказки", "Hints", () => GameSettings.ShowHints, GameSettings.SetShowHints);
+            ToggleTextOption("Текст в игре", "In-game text", () => GameSettings.ShowText, GameSettings.SetShowText);
+            Button(col, GameLanguage.English ? "Key bindings" : "Назначение клавиш", 34, () => BindingMenu.Open(col));
+            Button(col, GameLanguage.Get("Назад"), 44, onBack);
             return col;
+
+            void ToggleTextOption(string ru, string en, Func<bool> read, Action<bool> write)
+            {
+                string Caption() => (GameLanguage.English ? en : ru) + "   " +
+                    (read() ? (GameLanguage.English ? "On" : "Вкл.") : (GameLanguage.English ? "Off" : "Выкл."));
+                Button option = null;
+                option = Button(col, Caption(), 32, () =>
+                {
+                    write(!read());
+                    option.GetComponent<Text>().text = Caption();
+                });
+            }
+
+            void GraphicsSlider(string name, float min, float max, float value, Action<float> apply)
+            {
+                Text caption = null;
+                string Caption(float amount) => $"{name} · {Mathf.RoundToInt(amount * 100f)}%";
+                var slider = Slider(col, Caption(value), min, max, value, amount =>
+                {
+                    apply(amount);
+                    caption.text = Caption(amount);
+                    previewChanged?.Invoke();
+                });
+                caption = slider.transform.parent.GetComponent<Text>();
+            }
         }
 
         /// <summary>Абзац текста с переносом строк — для «Помощи» и «Об игре».</summary>

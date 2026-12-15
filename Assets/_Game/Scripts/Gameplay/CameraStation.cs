@@ -65,6 +65,8 @@ namespace Jam.Gameplay
         public event Action<CameraStation> PlateDone;
 
         Plate _plate;
+        PortableCamera _portable;
+        internal bool CollectTutorialCamera { get; set; }
         Interactor _holder;
         Vector3 _shutterClosedPos, _shutterOpenPos;
         Quaternion _shutterClosedRot, _shutterOpenRot;
@@ -72,14 +74,15 @@ namespace Jam.Gameplay
 
         public string Prompt => Current switch
         {
-            State.Idle => (holdToExpose ? "Открыть заслонку (держать E)" : "Открыть заслонку") + (GetComponent<PortableCamera>() is { PickupLocked: false } ? "   ·   F — забрать" : ""),
+            State.Idle => (holdToExpose ? GameLanguage.Get("Открыть заслонку (держать E)") : GameLanguage.Get("Открыть заслонку")) + (_portable is { PickupLocked: false } ? GameLanguage.Get("   ·   F — забрать") : ""),
             State.Exposing => "", // ход выдержки — полоской внизу (ExposureHUD), без слов
-            State.PlateReady => "Забрать пластину",
+            State.PlateReady => CollectTutorialCamera ? GameLanguage.Get("Забрать камеру и пластину") : GameLanguage.Get("Забрать пластину"),
             _ => "",
         };
 
         void Awake()
         {
+            _portable = GetComponent<PortableCamera>();
             if (!obscura) obscura = GetComponentInChildren<ObscuraCamera>();
             if (shutter)
             {
@@ -146,9 +149,12 @@ namespace Jam.Gameplay
             if (Current != State.PlateReady) return null;
             var p = _plate;
             _plate = null;
+            CollectTutorialCamera = false;
             Current = State.Idle;
             return p;
         }
+
+        internal Plate ReadyPlate => Current == State.PlateReady ? _plate : null;
 
         public bool CanInteract(Interactor who) => Current switch
         {
@@ -166,6 +172,11 @@ namespace Jam.Gameplay
                     OpenShutter();
                     break;
                 case State.PlateReady:
+                    if (CollectTutorialCamera && _portable)
+                    {
+                        _portable.TryPickUp();
+                        break;
+                    }
                     if (TryGetInventory(who, out var inv) && inv.Add(_plate))
                     {
                         _plate = null;

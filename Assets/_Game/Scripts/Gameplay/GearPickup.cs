@@ -33,22 +33,29 @@ namespace Jam.Gameplay
         MagnesiumFlash _flash;
         FlashCounterUI _flashUi;
         FirstPersonController _player;
+        FamilyAlbum _album;
         Candelabra _scareCandle;
         CameraStation _zeroStation;
-        Light _zeroGlow;
+        Light _guideLight;
         bool _zeroDeveloped, _cameraTaken;
+        internal bool Completed => _zeroDeveloped;
+        internal bool CameraTaken => _cameraTaken;
 
         /// <summary>Штатив в прихожей зовёт: до нулевого снимка — снять, после проявки — забрать камеру с собой.</summary>
-        bool TripodCalls => !Waiting && _zeroStation && (!_zeroShot || (_zeroDeveloped && !_cameraTaken));
+        bool TripodCalls => !Waiting && _zeroStation && _portable && !_portable.IsCarried &&
+            (_zeroDeveloped ? !_cameraTaken : _zeroStation.Current != CameraStation.State.Exposing &&
+                (_zeroStation.Current == CameraStation.State.PlateReady ||
+                    (!_zeroShot && (!_portable.inventory || _portable.inventory.Count == 0))));
         bool _zeroShot;
         float _nextBeacon;
+        Vector3? _lastBeaconPosition;
 
         [Tooltip("Пока не снята нулевая сцена, её штатив время от времени щёлкает заслонкой — зовёт к себе, с.")]
         public float beaconPeriod = 7f;
         bool _scared;
         Vector3? _startPos;
 
-        public string Prompt => "Взять обскуру";
+        public string Prompt => GameLanguage.Get("Взять обскуру");
         public bool CanInteract(Interactor who) => Waiting;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -120,6 +127,7 @@ namespace Jam.Gameplay
             // нулевая сцена — в прихожей: она сама у семейного альбома, её штатив уже стоит напротив.
             // Игрок видит штатив с первых шагов, а смысл его понимает, когда вернётся с обскурой.
             var album = FindAnyObjectByType<FamilyAlbum>();
+            _album = album;
             if (_portable && album && _player)
             {
                 Vector3 a = album.transform.position;
@@ -153,21 +161,18 @@ namespace Jam.Gameplay
                 _portable.PickedUp += p => _cameraTaken = true;
                 _zeroStation = _portable.GetComponent<CameraStation>();
                 if (_zeroStation)
-                {
                     _zeroStation.PlateDone += OnZeroPlateDone;
-                    // тёплый свет у штатива: его видно из коридора, он тихо дышит, пока снимок не сделан
-                    var lg = new GameObject("ZeroGlow");
-                    lg.transform.SetParent(_zeroStation.transform, false);
-                    lg.transform.position = (_zeroStation.obscura ? _zeroStation.obscura.transform.position : _zeroStation.transform.position + Vector3.up * 1.3f) + Vector3.up * 0.35f;
-                    _zeroGlow = lg.AddComponent<Light>();
-                    _zeroGlow.type = LightType.Point;
-                    _zeroGlow.color = new Color(1f, 0.82f, 0.6f);
-                    _zeroGlow.range = 3.2f;
-                    _zeroGlow.intensity = 0f;
-                    _zeroGlow.shadows = LightShadows.None;
-                    LightBudget.TurnOff(_zeroGlow); // включится, когда игрок возьмёт обскуру
-                }
             }
+
+            // Один источник света передаёт внимание между предметами, пока игрок осваивает съёмку.
+            _guideLight = new GameObject("PhotoGuideLight", typeof(Light)).GetComponent<Light>();
+            _guideLight.transform.SetParent(room.transform, true);
+            _guideLight.type = LightType.Point;
+            _guideLight.color = new Color(1f, 0.82f, 0.6f);
+            _guideLight.range = 3.2f;
+            _guideLight.intensity = 0f;
+            _guideLight.shadows = LightShadows.None;
+            LightBudget.TurnOff(_guideLight);
 
             // до нулевой проявки в обскуре пусто: ни остальных сцен, ни Маргарет — учимся на одной
             HideUntilFirstPlate();
@@ -223,13 +228,8 @@ namespace Jam.Gameplay
                 _ghostBit = 1 << ghost;
                 _hand.cullingMask &= ~_ghostBit;
             }
-            // следы штатива тоже появляются только после первой пластины — до неё нечему их объяснить
-            foreach (var t in FindObjectsByType<Transform>(FindObjectsSortMode.None))
-                if (t.name.StartsWith("TripodMarks_") && t.gameObject.activeSelf) { t.gameObject.SetActive(false); _marks.Add(t.gameObject); }
             if (_story) _story.SceneDeveloped += OnSceneDeveloped;
         }
-
-        readonly List<GameObject> _marks = new();
 
         void OnSceneDeveloped(PastScene s)
         {
@@ -264,7 +264,7 @@ namespace Jam.Gameplay
                 _portable.PickupLocked = false;
                 _portable.ReturnToPlayer();
             }
-            if (_zeroGlow) LightBudget.TurnOff(_zeroGlow);
+            if (_guideLight) LightBudget.TurnOff(_guideLight);
             OpenHouse();
         }
 
@@ -277,8 +277,6 @@ namespace Jam.Gameplay
             foreach (var h in _held) if (h && h.Current == PastScene.State.Hidden) h.SetState(PastScene.State.Visible);
             _held.Clear();
             if (_hand && _ghostBit != 0) _hand.cullingMask |= _ghostBit;
-            foreach (var m in _marks) if (m) m.SetActive(true);
-            _marks.Clear();
         }
 
         /// <summary>Сцена 0 из готовой фигуры (мать из сцены 2): та же логика, что у остальных шести.</summary>
@@ -363,7 +361,7 @@ namespace Jam.Gameplay
             if (_player) _player.ForceSneak = false;
             JamAudio.Play("shutter_close", transform.position);
             // бег открывается именно здесь — игрок сразу понимает, что дальше придётся от кого-то бегать
-            Thoughts.Say("k_run", null, "Shift — бег");
+            Thoughts.Say("k_run", null, GameLanguage.Get("Shift — бег"));
             WakeHouse();
             Taken?.Invoke();
             // сам объект остаётся (ждёт проявки нулевой сцены), исчезает только копия обскуры на столе
@@ -388,7 +386,7 @@ namespace Jam.Gameplay
                 if (room && (l == room.redLight || l == room.roomLight)) continue;
                 if (InRoom(l.transform.position)) continue;
                 if (l.GetComponentInParent<FirstPersonController>()) continue; // свеча в руке
-                if (l == _zeroGlow) continue;
+                if (l == _guideLight) continue;
                 l.enabled = false;
                 _darkLights.Add(l);
             }
@@ -423,48 +421,76 @@ namespace Jam.Gameplay
 
         void OnZeroPlateDone(CameraStation st)
         {
+            var scene = PastScene.All.Find(s => s && s.index == 0);
+            if (scene && !scene.Matches(st.ReadyPlate)) return;
             _zeroShot = true;
-            if (_portable) _portable.PickupLocked = false;
-            // свет гаснет до проявки: теперь зовёт проявочная; после проявки штатив позовёт снова — забрать камеру
+            if (_portable)
+            {
+                _portable.PickupLocked = false;
+                st.CollectTutorialCamera = true;
+            }
             if (_zeroStation) _zeroStation.PlateDone -= OnZeroPlateDone;
         }
 
         void OnDestroy()
         {
             if (_zeroStation) _zeroStation.PlateDone -= OnZeroPlateDone;
+            if (_guideLight) Destroy(_guideLight.gameObject);
+        }
+
+        void UpdateGuide()
+        {
+            if (!_guideLight) return;
+            Vector3? lightAt = null;
+            Vector3? soundAt = null;
+            if (!Door.GhostMode)
+            {
+                if (Waiting)
+                    lightAt = soundAt = transform.position + Vector3.up * 0.35f;
+                else if (TripodCalls)
+                {
+                    var lens = _zeroStation.obscura ? _zeroStation.obscura.transform.position : _zeroStation.transform.position + Vector3.up * 1.3f;
+                    lightAt = soundAt = lens + Vector3.up * 0.3f;
+                }
+                else if (_zeroDeveloped && _album && _story && _story.DevelopedStoryShots == 0 &&
+                    _portable && _portable.IsCarried && _portable.inventory && _portable.inventory.Count == 0)
+                {
+                    var reference = _album.ViewedReference;
+                    if (reference && reference.viewPoint)
+                        soundAt = reference.viewPoint.position;
+                    else
+                        lightAt = soundAt = _album.transform.position - _album.transform.forward * 0.55f;
+                }
+            }
+
+            if (soundAt != _lastBeaconPosition)
+            {
+                _lastBeaconPosition = soundAt;
+                _nextBeacon = Time.time + 1.2f;
+            }
+            if (soundAt.HasValue && _player && !_player.InputLocked && Time.time >= _nextBeacon)
+            {
+                _nextBeacon = Time.time + beaconPeriod;
+                if ((soundAt.Value - _player.transform.position).sqrMagnitude > 3.5f * 3.5f)
+                    JamAudio.Play("shutter_close", soundAt.Value);
+            }
+
+            if (lightAt.HasValue)
+            {
+                _guideLight.transform.position = lightAt.Value;
+                _guideLight.enabled = true;
+                _guideLight.intensity = 1.7f + 0.35f * Mathf.Sin(Time.time * 2.4f);
+            }
+            else if (_guideLight.enabled)
+            {
+                _guideLight.intensity = Mathf.MoveTowards(_guideLight.intensity, 0f, Time.deltaTime * 3f);
+                if (_guideLight.intensity <= 0f) LightBudget.TurnOff(_guideLight);
+            }
         }
 
         void Update()
         {
-            // Без слов ведём игрока звуком: щелчок затвора всегда значит «тебе туда».
-            // Сначала щёлкает обскура на верстаке проявочной, потом — штатив в прихожей, пока не снят нулевой кадр.
-            if (_player && !_player.InputLocked && Time.time >= _nextBeacon)
-            {
-                Vector3? at = null;
-                if (Waiting) at = transform.position + Vector3.up * 0.2f;
-                else if (TripodCalls) at = _zeroStation.transform.position + Vector3.up * 1.3f;
-                if (at.HasValue)
-                {
-                    _nextBeacon = Time.time + beaconPeriod;
-                    if ((at.Value - _player.transform.position).sqrMagnitude > 3.5f * 3.5f)
-                        JamAudio.Play("shutter_close", at.Value);
-                }
-            }
-            if (_zeroGlow)
-            {
-                bool on = TripodCalls && !(_portable && _portable.IsCarried);
-                if (on)
-                {
-                    if (!_zeroGlow.enabled) _zeroGlow.enabled = true;
-                    _zeroGlow.intensity = 0.9f + 0.5f * Mathf.Sin(Time.time * 2.4f);
-                }
-                else if (_zeroGlow.enabled)
-                {
-                    _zeroGlow.intensity = Mathf.MoveTowards(_zeroGlow.intensity, 0f, Time.deltaTime * 1.5f);
-                    if (_zeroGlow.intensity <= 0.01f) LightBudget.TurnOff(_zeroGlow);
-                }
-                if (_cameraTaken && _zeroDeveloped) { Destroy(_zeroGlow.gameObject); _zeroGlow = null; }
-            }
+            UpdateGuide();
 
             // по пути к проявочной канделябр рядом с игроком вздрагивает и шепчет — дом не пуст.
             // Не гаснет: погасший канделябр игрок принимает за задачу «зажги свечи».

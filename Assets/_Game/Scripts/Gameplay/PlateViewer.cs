@@ -42,13 +42,16 @@ namespace Jam.Gameplay
         public event Action Stung;
 
         Material _mat;
-        InputAction _close;
         CancellationTokenSource _cts;
 
         static readonly int DevelopId = Shader.PropertyToID("_Develop");
 
+        static bool ClosePressed() => GameControls.Pressed(Command.Use) || GameControls.Pressed(Command.Back) ||
+            GameControls.Pressed(Command.Flash);
+
         void Awake()
         {
+            GameTextVisibility.Track(caption);
             if (plateMaterial) _mat = new Material(plateMaterial);
             if (image) image.material = _mat;
             if (group)
@@ -57,20 +60,13 @@ namespace Jam.Gameplay
                 group.blocksRaycasts = false;
                 group.interactable = false;
             }
-            _close = new InputAction("ClosePlate", InputActionType.Button);
-            _close.AddBinding("<Keyboard>/e");
-            _close.AddBinding("<Keyboard>/escape");
-            _close.AddBinding("<Mouse>/leftButton");
         }
 
-        void OnEnable() => _close.Enable();
-        void OnDisable() => _close.Disable();
 
         void OnDestroy()
         {
             _cts?.Cancel();
             _cts?.Dispose();
-            _close.Dispose();
             if (_mat) Destroy(_mat);
         }
 
@@ -140,7 +136,7 @@ namespace Jam.Gameplay
                     .SetEase(Ease.InQuad).SetLink(gameObject);
                 while (reveal.IsActive() && !reveal.IsComplete())
                 {
-                    if (_close.WasPressedThisFrame()) { reveal.Complete(); break; }
+                    if (ClosePressed()) { reveal.Complete(); break; }
                     await UniTask.Yield(PlayerLoopTiming.Update, ct);
                 }
                 await UniTask.Yield(PlayerLoopTiming.Update, ct); // не засчитать то же нажатие как «закрыть»
@@ -155,7 +151,7 @@ namespace Jam.Gameplay
                 // серая «E» внизу — как закрыть; и сама закроется, если игрок не понял
                 ShowCloseHint(true);
                 float until = autoCloseSeconds > 0f ? Time.unscaledTime + autoCloseSeconds : float.MaxValue;
-                await UniTask.WaitUntil(() => _close.WasPressedThisFrame() || Time.unscaledTime >= until, cancellationToken: ct);
+                await UniTask.WaitUntil(() => ClosePressed() || Time.unscaledTime >= until, cancellationToken: ct);
                 ShowCloseHint(false);
                 await WaitTween(group.DOFade(0f, 0.2f).SetLink(gameObject), ct);
             }
@@ -180,11 +176,11 @@ namespace Jam.Gameplay
                 var go = new GameObject("CloseHint", typeof(RectTransform), typeof(Text));
                 go.transform.SetParent(group.transform, false);
                 _closeHint = go.GetComponent<Text>();
+                GameTextVisibility.Track(_closeHint, true);
                 _closeHint.font = caption && caption.font ? caption.font : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
                 _closeHint.fontSize = 30;
                 _closeHint.alignment = TextAnchor.MiddleCenter;
                 _closeHint.color = new Color(0.6f, 0.58f, 0.53f, 0.9f);
-                _closeHint.text = "E";
                 _closeHint.raycastTarget = false;
                 var rt = _closeHint.rectTransform;
                 rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0f);
@@ -192,7 +188,7 @@ namespace Jam.Gameplay
                 rt.anchoredPosition = new Vector2(0f, 18f);
                 rt.sizeDelta = new Vector2(200f, 40f);
             }
-            if (_closeHint) _closeHint.gameObject.SetActive(on);
+            if (_closeHint) { _closeHint.text = GameControls.Label(Command.Use); _closeHint.gameObject.SetActive(on); }
         }
 
         /// <summary>Прервать показ (смерть, катсцена).</summary>

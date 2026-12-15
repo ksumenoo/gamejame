@@ -62,7 +62,8 @@ namespace Jam.Gameplay
             key.fontSize = 30;
             key.alignment = TextAnchor.MiddleRight;
             key.color = new Color(0.95f, 0.9f, 0.78f, 1f);
-            key.text = "E";
+            _key = key;
+            GameTextVisibility.Track(key, true);
             key.raycastTarget = false;
             var kr = key.rectTransform;
             kr.anchorMin = kr.anchorMax = new Vector2(0f, 0.5f);
@@ -87,12 +88,15 @@ namespace Jam.Gameplay
             r.offsetMin = new Vector2(-grow, -grow); r.offsetMax = new Vector2(grow, grow);
         }
 
+        Text _key;
+
         void LateUpdate()
         {
             // Report мог прийти раньше или позже нашего LateUpdate в том же кадре — допускаем кадр запаса
             bool show = Time.frameCount - s_frame <= 1 && Time.timeScale > 0f;
             if (_bar.gameObject.activeSelf != show) _bar.gameObject.SetActive(show);
             if (!show) return;
+            _key.text = GameControls.Label(Command.Use);
             _fill.sizeDelta = new Vector2(BarW * s_value, 0f);
             _fillImg.color = s_color;
         }

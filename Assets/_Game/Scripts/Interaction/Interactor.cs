@@ -28,22 +28,17 @@ namespace Jam.Interaction
         public IInteractable Current { get; private set; }
         public bool Locked { get; set; }
         /// <summary>E зажата прямо сейчас (для действий «держать E»).</summary>
-        public bool UseHeld => _use != null && _use.IsPressed();
+        public bool UseHeld => GameControls.Held(Command.Use);
 
         public event Action<IInteractable> FocusChanged;
         public event Action<IInteractable> Interacted;
 
-        InputAction _use;
 
         void Awake()
         {
             if (!viewCamera) viewCamera = GetComponentInChildren<Camera>();
-            _use = new InputAction("Use", InputActionType.Button, "<Keyboard>/e");
         }
 
-        void OnEnable() => _use.Enable();
-        void OnDisable() => _use.Disable();
-        void OnDestroy() => _use.Dispose();
 
         void Update()
         {
@@ -65,7 +60,7 @@ namespace Jam.Interaction
                 FocusChanged?.Invoke(Current);
             }
 
-            if (Current != null && _use.WasPressedThisFrame() && Current.CanInteract(this))
+            if (Current != null && GameControls.Pressed(Command.Use) && Current.CanInteract(this))
             {
                 Current.Interact(this);
                 Interacted?.Invoke(Current);

@@ -11,6 +11,9 @@ namespace Jam.Gameplay
     [DefaultExecutionOrder(-100)]
     public class LevelSettings : MonoBehaviour
     {
+        internal const int DefaultColorLevels = 64;
+        internal const float DefaultDither = 0.35f;
+
         [Header("Low-res вывод")]
         public bool lowRes = true;
         [Tooltip("Ширина кадра в пикселях; высота считается по пропорциям экрана.")]
@@ -18,8 +21,8 @@ namespace Jam.Gameplay
         public Camera mainCamera;
         [Tooltip("Материал на шейдере Jam/LowResOutput.")]
         public Material outputMaterial;
-        [Range(4, 256)] public int colorLevels = 64;
-        [Range(0f, 2f)] public float dither = 0.35f;
+        [Range(4, 256)] public int colorLevels = DefaultColorLevels;
+        [Range(0f, 2f)] public float dither = DefaultDither;
 
         [Header("Дрожание вершин")]
         public bool vertexSnap = true;
@@ -46,9 +49,14 @@ namespace Jam.Gameplay
             if (Application.isPlaying) ApplySnap();
         }
 
-        /// <summary>Дрожание вершин; выключено, если игрок выбрал «Сглаженная картинка».</summary>
-        public void ApplySnap() =>
-            Shader.SetGlobalVector(SnapId, vertexSnap && !GameSettings.Smooth ? new Vector4(snapResolution.x, snapResolution.y, 0, 0) : Vector4.zero);
+        public void ApplySnap()
+        {
+            bool smooth = GameSettings.Smooth;
+            Shader.SetGlobalVector(SnapId, vertexSnap && !smooth
+                ? new Vector4(snapResolution.x, snapResolution.y, 0f, 0f)
+                : Vector4.zero);
+            if (_mat) _mat.SetFloat(DitherId, smooth ? 0f : dither);
+        }
 
         void SetupLowRes()
         {

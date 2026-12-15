@@ -4,6 +4,7 @@ using System.IO.Compression;
 using System.Linq;
 using System.Text;
 using UnityEditor;
+using UnityEditor.Analytics;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
@@ -12,10 +13,8 @@ using UnityEngine.SceneManagement;
 namespace Jam.EditorTools
 {
     /// <summary>
-    /// Билды для джема — один пункт меню на платформу и один на обе сразу:
-    /// Tools → Jam → Build WebGL  → Builds/WebGL   (Gzip + распаковка в браузере: работает на любом хостинге)
-    /// Tools → Jam → Build Windows → Builds/Windows/Vyderzhka.exe
-    /// Рядом с каждым — zip с датой для заливки и отчёт Builds/{платформа}_report.txt: вес, ошибки, самые тяжёлые ассеты.
+    /// Tools → Jam → Build WebGL / Build Windows.
+    /// В Builds/PostJam каждый запуск получает свою папку с билдом, архивом и отчётом.
     /// </summary>
     public static class JamBuild
     {
@@ -38,7 +37,8 @@ namespace Jam.EditorTools
         {
             bool web = target == BuildTarget.WebGL;
             string label = web ? "WebGL" : "Windows";
-            string dir = "Builds/" + label;
+            string outputRoot = "Builds/PostJam/" + DateTime.Now.ToString("yyyyMMdd-HHmmss-fff");
+            string dir = outputRoot + "/" + label;
             string location = web ? dir : dir + "/Vyderzhka.exe";
             var group = BuildPipeline.GetBuildTargetGroup(target);
 
@@ -50,29 +50,13 @@ namespace Jam.EditorTools
             if (!UnityEditor.SceneManagement.EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return false;
             if (EditorUserBuildSettings.activeBuildTarget != target && !EditorUserBuildSettings.SwitchActiveBuildTarget(group, target)) return false;
 
-            PlayerSettings.productName = ProductName;
-            PlayerSettings.runInBackground = false;
-            if (web)
-            {
-                PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Gzip;
-                PlayerSettings.WebGL.decompressionFallback = true;
-                PlayerSettings.WebGL.dataCaching = true;
-                PlayerSettings.WebGL.exceptionSupport = WebGLExceptionSupport.ExplicitlyThrownExceptionsOnly;
-            }
-            else
-            {
-                PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
-                PlayerSettings.resizableWindow = true;
-                PlayerSettings.visibleInBackground = false;
-            }
-
             var scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
             if (scenes.Length == 0 || !scenes[0].EndsWith("MainMenu.unity"))
                 Debug.LogWarning("[Build] Первая сцена не MainMenu — проверь Tools → Jam → Build Menu Scene.");
 
-            if (Directory.Exists(dir)) Directory.Delete(dir, true);
+            Directory.CreateDirectory(outputRoot);
             var t0 = DateTime.Now;
-            var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+            var report = BuildPlayer(new BuildPlayerOptions
             {
                 scenes = scenes,
                 locationPathName = location,
@@ -102,8 +86,7 @@ namespace Jam.EditorTools
                              .OrderByDescending(x => x.size).Take(25))
                     sb.AppendLine($"   {a.size / 1048576.0,7:F2} МБ  {a.path}");
 
-                string zip = $"Builds/Vyderzhka_{label}_{DateTime.Now:MMdd_HHmm}.zip";
-                if (File.Exists(zip)) File.Delete(zip);
+                string zip = $"{outputRoot}/Vyderzhka_{label}.zip";
                 ZipFile.CreateFromDirectory(dir, zip, System.IO.Compression.CompressionLevel.Optimal, false);
                 sb.AppendLine($"\nАрхив для заливки: {Path.GetFullPath(zip)} ({new FileInfo(zip).Length / 1048576.0:F1} МБ)");
             }
@@ -113,11 +96,57 @@ namespace Jam.EditorTools
                 foreach (var m in report.steps.SelectMany(s => s.messages).Where(m => m.type == LogType.Error || m.type == LogType.Exception))
                     sb.AppendLine("   " + m.content);
             }
-            Directory.CreateDirectory("Builds");
-            string rep = $"Builds/{label.ToLowerInvariant()}_report.txt";
+            string rep = $"{outputRoot}/{label.ToLowerInvariant()}_report.txt";
             File.WriteAllText(rep, sb.ToString(), Encoding.UTF8);
             Debug.Log("[Build] " + sb.ToString().Split('\n')[0] + ". Отчёт: " + Path.GetFullPath(rep));
             return ok;
+        }
+
+        static BuildReport BuildPlayer(BuildPlayerOptions options)
+        {
+            string product = PlayerSettings.productName;
+            bool background = PlayerSettings.runInBackground;
+            var compression = PlayerSettings.WebGL.compressionFormat;
+            bool fallback = PlayerSettings.WebGL.decompressionFallback;
+            bool cache = PlayerSettings.WebGL.dataCaching;
+            var exceptions = PlayerSettings.WebGL.exceptionSupport;
+            var screen = PlayerSettings.fullScreenMode;
+            bool resize = PlayerSettings.resizableWindow;
+            bool visibleInBackground = PlayerSettings.visibleInBackground;
+            bool analyticsStartup = AnalyticsSettings.initializeOnStartup;
+            try
+            {
+                PlayerSettings.productName = ProductName;
+                PlayerSettings.runInBackground = false;
+                if (options.target == BuildTarget.WebGL)
+                {
+                    PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Gzip;
+                    PlayerSettings.WebGL.decompressionFallback = true;
+                    PlayerSettings.WebGL.dataCaching = true;
+                    PlayerSettings.WebGL.exceptionSupport = WebGLExceptionSupport.ExplicitlyThrownExceptionsOnly;
+                }
+                else
+                {
+                    PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
+                    PlayerSettings.resizableWindow = true;
+                    PlayerSettings.visibleInBackground = false;
+                    if (!AnalyticsSettings.enabled) AnalyticsSettings.initializeOnStartup = false;
+                }
+                return BuildPipeline.BuildPlayer(options);
+            }
+            finally
+            {
+                PlayerSettings.productName = product;
+                PlayerSettings.runInBackground = background;
+                PlayerSettings.WebGL.compressionFormat = compression;
+                PlayerSettings.WebGL.decompressionFallback = fallback;
+                PlayerSettings.WebGL.dataCaching = cache;
+                PlayerSettings.WebGL.exceptionSupport = exceptions;
+                PlayerSettings.fullScreenMode = screen;
+                PlayerSettings.resizableWindow = resize;
+                PlayerSettings.visibleInBackground = visibleInBackground;
+                AnalyticsSettings.initializeOnStartup = analyticsStartup;
+            }
         }
     }
 

@@ -32,6 +32,7 @@ namespace Jam.Exposure
         public readonly List<int> Scenes = new();
         /// <summary>Проявлена, но ни одна сцена не сложилась — пластина «засвечена», пустая.</summary>
         public bool Blank;
+        public bool AlreadyDeveloped;
         public readonly List<SubjectReading> Readings = new();
 
         public bool TryGetReading(ExposureSubject subject, out SubjectReading reading)

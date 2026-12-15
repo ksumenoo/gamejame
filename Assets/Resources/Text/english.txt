@@ -1,0 +1,256 @@
+Дом висит над головой… Это я — по ту сторону стекла.	The house hangs over my head… I'm on the other side of the glass.
+Кто-то пришёл. Со штативом. Он снимает при свечах — как я тогда.	Someone's come. With a tripod. He works by candlelight, the way I used to.
+Его камера смотрит прямо на меня. Если замру — проявлюсь на его пластине.	His camera is pointing straight at me. If I keep still, I'll appear on his plate.
+Огонь умирает рядом со мной. Как рядом с ней.	The flame dies when I draw near. Just as it did with her.
+Он упрямый. Я тоже был упрямым.	He's stubborn. So was I.
+Он боится этого дома. Как и я когда-то.	He's afraid of this house. So was I, once.
+Пока горит свет, он будет снимать. А рядом со мной огонь не живёт.	As long as there's light, he'll keep taking pictures. And no flame lives long near me.
+Магний. Как у меня тогда… От вспышки не убежать — только спрятаться за стеной.	Magnesium. I used it too… I can't outrun the flash. I need a wall between us.
+Ещё мгновение — и я остался бы на его пластине. Навсегда.	Another moment and I'd have been fixed on his plate. Forever.
+Последняя свеча. Беги отсюда. Беги, пока она тебя не поставила к стойке.	The last candle. Run. Run before she puts you at the posing stand.
+Он выронил пластину. Мы все на ней — и я тоже. Резкие. Неподвижные.	He dropped the plate. We're all in the picture. Even me. In sharp focus. Perfectly still.
+Узнать, как открыть снимок	See how to unlock this photograph
+Рассмотреть снимок	Examine the photograph
+Рассмотреть выцветший снимок	Examine the faded photograph
+Открыть заслонку (держать E)	Open the shutter (hold %Use%)	Открыть заслонку (держать %Use%)
+Открыть заслонку	Open the shutter
+   ·   F — забрать	   ·   %Tripod% — pick up	   ·   %Tripod% — забрать
+Забрать камеру и пластину	Take the camera and plate
+Забрать пластину	Take the plate
+Зажечь канделябр	Light the candelabrum
+Гаснет… {0}%	Going out… {0}%
+Погасить свечу (держать E)	Put out the candle (hold %Use%)	Погасить свечу (держать %Use%)
+Проявка…	Developing…
+Проявить пластины ({0})	Develop plates ({0})
+Пополнить запас магния	Refill magnesium
+Запас магния полон	Magnesium supply full
+Нет пластин	No plates
+Запас магния пополнен: {0}.	Magnesium replenished: {0}.
+Учебный снимок готов. Следующие ракурсы подскажет альбом.	Practice photograph developed. Look in the album for your next shot.
+Снимок добавлен в альбом.	Photograph added to the album.
+Эта сцена уже засчитана. Найдите в альбоме другой ракурс.	You've already captured this scene. Try a different view from the album.
+Пластина не засчитана. Проверьте ракурс и попробуйте снова.	This plate doesn't match the scene. Check the angle and try again.
+Зачтено: {0} · повторов: {1} · нужно переснять: {2}	Accepted: {0} · duplicates: {1} · retakes: {2}
+Хлопнуть дверью (держать E)	Slam the door (hold %Use%)	Хлопнуть дверью (держать %Use%)
+Толкнуть дверь (держать E)	Push the door (hold %Use%)	Толкнуть дверь (держать %Use%)
+Закрыть	Close
+Открыть	Open
+ВЫДЕРЖКА\n\nГеймджем 2026	VYDERZHKA\n\nGame Jam 2026
+F — поставить камеру	%Tripod% — set up the camera	%Tripod% — поставить камеру
+Выдержка {0}% — держите E	Exposure {0}% — hold %Use%	Выдержка {0}% — держите %Use%
+Пластина готова — E забрать, F сложить камеру	Plate ready — %Use% to collect, %Tripod% to pack up the camera	Пластина готова — %Use% забрать, %Tripod% сложить камеру
+Заслонка закрылась раньше времени. Пластина засвечена.	The shutter closed too soon. The plate is ruined.
+Столовая. Обед всей семьёй.	Dining room. The whole family at lunch.
+Спальня. Мама причёсывает её перед сном.	Bedroom. Mother brushes her hair before bed.
+Гостиная. Сеанс.	Drawing room. A séance.
+Кабинет. У камина.	Study. By the fireplace.
+Коридор. Портрет у стойки.	Hallway. A portrait at the posing stand.
+У дверей проявочной.	Outside the darkroom.
+Снимок пока недоступен.	This photograph is still locked.
+\nJ — открыть альбом	\nJ — open album
+J — открыть альбом	%Album% — open album	%Album% — открыть альбом
+Напугать (держать E)	Frighten him (hold %Use%)	Напугать (держать %Use%)
+Поднять пластину	Pick up the plate
+Магний: {0}	Magnesium: {0}
+Магний закончился. Пополните запас у верстака в проявочной.	Out of magnesium. Refill at the darkroom workbench.
+Взять обскуру	Take the camera obscura
+Shift — бег	%Run% — run	%Run% — бег
+Пламя гаснет, когда она рядом.	The flame goes out when she's near.
+Пламя дрожит. Маргарет рядом.	The flame is trembling. Margaret is close.
+Рассмотреть пластину	Examine the plate
+[Пробел]	[%Skip%]	[%Skip%]
+Чтобы упокоить Маргарет, повторите и проявите шесть кадров из семейного альбома. Откройте его на J после учебного снимка. Первые четыре кадра доступны в любом порядке.\n\n	To lay Margaret to rest, recreate and develop six photographs from the family album. Press %Album% to open it after the practice shot. Take the first four in any order.\n\n	Чтобы упокоить Маргарет, повторите и проявите шесть кадров из семейного альбома. Откройте его на %Album% после учебного снимка. Первые четыре кадра доступны в любом порядке.\n\n
+• Обскура ПКМ - камера в руках. Мир в ней перевернут и показывает больше, чем человеческий глаз: людей из прошлого и Маргарет.\n	• Hold the %Obscura% to look through the hand-held camera obscura. Its upside-down image reveals what the naked eye cannot see: figures from the past, and Margaret.\n	• Обскура %Obscura% - камера в руках. Мир в ней перевернут и показывает больше, чем человеческий глаз: людей из прошлого и Маргарет.\n
+• Найдите место, откуда сцена из прошлого видна в обскуре целиком. Поставьте туда штатив F и откройте заслонку E.\n	• Find the spot where the whole scene comes into view. Press %Tripod% to set up the tripod there, then %Use% to open the shutter.\n	• Найдите место, откуда сцена из прошлого видна в обскуре целиком. Поставьте туда штатив %Tripod% и откройте заслонку %Use%.\n
+• Пока идёт выдержка, оставайтесь рядом. В темноте выдержка идёт вдвое дольше, канделябры можно зажечь E.\n	• Stay beside the camera during the exposure. It takes twice as long in the dark. Press %Use% to light a candelabrum.\n	• Пока идёт выдержка, оставайтесь рядом. В темноте выдержка идёт вдвое дольше, канделябры можно зажечь %Use%.\n
+• На долгой выдержке живые смазываются, а мёртвые выходят резкими.\n	• During a long exposure, the living blur. The dead come out sharp.\n
+• Заберите пластину E и проявите её на верстаке в проявочной — проявленный снимок меняет дом.\n	• Press %Use% to take the plate, then develop it at the darkroom workbench. Each newly developed photograph changes the house.\n	• Заберите пластину %Use% и проявите её на верстаке в проявочной — проявленный снимок меняет дом.\n
+• Маргарет видна в обскуре. Когда она приближается, пламя свечи дрожит и холодеет. Крадитесь, чтобы она не услышала шагов. Магний ненадолго её ослепляет.\n	• Look through the camera obscura to see Margaret. As she draws near, the candle flame trembles and grows cold. Sneak to keep her from hearing your footsteps. A magnesium flash briefly blinds her.\n
+• У верстака в проявочной можно пополнить запас магния. Если в сумке есть пластины, сначала проявите их.\n	• Refill your magnesium at the darkroom workbench. If you're carrying plates, develop them first.\n
+• Если она поймает вас — очнётесь у верстака, а непроявленные пластины пропадут. Игра сохраняется сама при каждой проявке.	• If she catches you, you'll wake up at the workbench and lose your undeveloped plates. The game saves each time you develop a plate.
+WASD — ходить\n	%Forward% %Left% %Backward% %Right% — move\n	%Forward% %Left% %Backward% %Right% — ходить\n
+Мышь — осмотреться\n	Mouse — look around\n
+Shift — бежать\n	%Run% — run\n	%Run% — бежать\n
+{0} — красться\n	{0} — sneak\n
+ПКМ — посмотреть в обскуру\n	%Obscura% — look through the camera obscura\n	%Obscura% — посмотреть в обскуру\n
+ЛКМ — вспышка магния\n	%Flash% — magnesium flash\n	%Flash% — вспышка магния\n
+E - действие\n	%Use% — interact\n	%Use% - действие\n
+F - поставить / забрать штатив\n	%Tripod% — set up / pick up tripod\n	%Tripod% - поставить / забрать штатив\n
+J — открыть альбом после учебного снимка\n	%Album% — open album after the practice shot\n	%Album% — открыть альбом после учебного снимка\n
+Space — пропустить письмо\n	%Skip% — skip letter\n	%Skip% — пропустить письмо\n
+Tab — пауза	%Pause% — pause	%Pause% — пауза
+Теперь вы — призрак. В дом пришёл живой фотограф, и его нужно выгнать.\n\n	You are the ghost now. A living photographer has entered the house. Drive him out.\n\n
+• Пугайте его: хлопайте дверьми, роняйте шкафы и стулья, ломайте посуду и тыквы.\n	• Scare him by slamming doors, toppling wardrobes and chairs, and smashing crockery and pumpkins.\n
+• Свечи гаснут, если постоять рядом или подержать E. В темноте ему страшнее.\n	• Stand beside a candle or hold %Use% to put it out. He's more easily frightened in the dark.\n	• Свечи гаснут, если постоять рядом или подержать %Use%. В темноте ему страшнее.\n
+• Когда шкала испуга заполнится, фотограф оцепенеет — подойдите к нему и напугайте.	• When the fear meter fills, the photographer freezes. Draw close and give him one last fright.
+«Выдержка» — хоррор о викторианской посмертной фотографии.\n\n	Vyderzhka is a horror game about Victorian post-mortem photography.\n\n
+Англия, 1890-е. Фотографа зовут снять дом семьи Эшдаун. Маргарет Эшдаун снимала посмертные портреты, 	England, the 1890s. A photographer is called to the Ashdown family home. Margaret Ashdown used to take portraits of the dead. 
+потеряла дочь и умерла сама, а дом остался ждать последнего снимка.\n\n	She lost her daughter and died herself. The house is still waiting for its last photograph.\n\n
+Из-за долгой выдержки первых камер живые должны были неподвижно стоять во время съемки, а покойный был идеальной «неподвижной» моделью. 	With the long exposures early cameras required, the living had to hold perfectly still. The dead made ideal sitters. 
+Посмертное фото часто было единственным портретом человека за всю его жизнь.	Often, a post-mortem photograph was the only portrait ever taken of a person.
+Выдержка	Vyderzhka
+Новая игра	New Game
+Продолжить	Continue
+Настройки	Settings
+Помощь	Help
+Об игре	About
+Титры	Credits
+Выход	Quit
+Как играть	How to Play
+Назад	Back
+Управление	Controls
+Команда	Team
+Начать заново?	Start over?
+Сохранённая игра будет стёрта.	Your saved game will be erased.
+Начать заново	Start over
+Отмена	Cancel
+ВЫДЕРЖКА	LONG EXPOSURE
+Esc — назад	%Back% — back	%Back% — назад
+Геймджем 2026	Game Jam 2026
+Общая громкость	Master volume
+Музыка	Music
+Звуки	Sound effects
+Чувствительность мыши	Mouse sensitivity
+Яркость	Brightness
+Ретро-эффекты	Retro effects
+Фон показывает яркость и рябь сразу.\nРетро-эффекты также влияют на дрожание 3D-геометрии в игре.	The background previews brightness and dithering.\nRetro effects also change how much the 3D geometry wobbles in game.
+Яркость делает кадр светлее или темнее.\nРетро-эффекты меняют рябь и дрожание 3D-геометрии.	Brightness lightens or darkens the scene.\nRetro effects adjust dithering and the wobble of 3D geometry.
+Красться — 	Sneak — 
+Нажмите, чтобы сменить клавишу.	Click to change the key.
+Пауза	Paused
+В меню	Main Menu
+Пластины: {0}/{1}	Plates: {0}/{1}
+Пластина в сумке. Проявить её можно в проявочной — у верстака с кюветами.	Plate stowed. Develop it at the workbench with the trays in the darkroom.
+Сумка полна — проявите пластины в проявочной.	Your bag is full. Develop your plates in the darkroom.
+Сцены прошлого: {0} из {1}\n{2}	Scenes from the past: {0} of {1}\n{2}
+Один стул повёрнут к двери.	One chair faces the door.
+На снимке они ещё спокойны.	They still look peaceful here.
+Все смотрят на пустой стул.	Everyone is looking at the empty chair.
+Он бросает письма в огонь.	He's throwing letters into the fire.
+Она замерла, как на посмертном портрете.	She's perfectly still, as if sitting for a post-mortem portrait.
+Это мой штатив. На снимке — я.	That's my tripod. That's me in the photograph.
+Альбом  ·  Проявлено {0} из {1}	Album  ·  Developed {0} of {1}
+Учебный снимок	Practice photograph
+Снимок {0}	Photograph {0}
+Ваш снимок	Your photograph
+Снимок закрыт	Photograph locked
+Отпечаток недоступен	Print unavailable
+Снимок ещё не проявлен	Awaiting development
+Снимок для поиска ракурса	Reference photograph
+←  →   Листать                 J / Esc   Закрыть	%Previous%  %Next%   Turn pages                 %Album% / %Back%   Close	%Previous%  %Next%   Листать                 %Album% / %Back%   Закрыть
+Опрокинуть шкаф	Topple the wardrobe
+Опрокинуть стул	Tip over the chair
+Разбить тыкву	Smash the pumpkin
+Смахнуть посуду	Sweep the dishes off
+ (держать E)	 (hold %Use%)	 (держать %Use%)
+Тут камеру не поставить — слишком тесно.	Not enough room to set up the camera here.
+Тут камеру не поставить.	You can't set up the camera here.
+Тут камеру не поставить — мешает мебель.	Furniture is in the way of the tripod.
+Камера установлена на нужной точке.	Camera set up at the right spot.
+Камера установлена. Проверьте ракурс через обскуру.	Camera set up. Check the angle through the camera obscura.
+Идёт выдержка.	Exposure in progress.
+Сумка полна — сначала проявите пластины.	Your bag is full. Develop your plates first.
+Камера и пластина у вас. Идите к верстаку с красным светом.	You have the camera and plate. Go to the workbench under the red light.
+Зажечь	Light
+Погасить	Extinguish
+Проявите учебный снимок.	Develop the practice photograph.
+Сначала проявите снимки 1–{0}.	Develop photographs 1–{0} first.
+Сначала проявите снимок {0}.	Develop photograph {0} first.
+Стекло помнит этот дом лучше, чем его хозяин.	The glass remembers this house better than its owner does.
+Вот. Отсюда они смотрели в объектив.	Here. This is where they looked into the lens.
+Темно. Пластине нужно больше времени… а мне — больше тишины.	It's dark. The plate needs more time… and I need more quiet.
+Так лучше. При свечах они и снимались.	That's better. They sat for their portraits by candlelight.
+Пусто.	Nothing.
+Женщина… Она не из прошлого. Она здесь сейчас — и слушает.	A woman… She's not from the past. She's here now. Listening.
+Она гасит свет. Она не хочет, чтобы дом снимали.	She's putting out the lights. She doesn't want this house photographed.
+Холодно… Она идёт на шаги. Надо двигаться тише.	So cold… She follows the sound of footsteps. I must tread softly.
+У стойки — её тень. Она всё ещё ждёт, когда её снимут.	Her shadow, by the posing stand. She's still waiting for her portrait.
+Она пришла. Стоит, как тогда… не дышать.	She's come. Standing just as she did then… Hold your breath.
+Смазана. Я закрыл слишком рано — а она стояла до конца.	Blurred. I closed the shutter too soon. She stood there till the very end.
+Все за столом. И один стул зачем-то повёрнут к двери.	Everyone's at the table. Why is one chair turned towards the door?
+Такие спокойные. Словно ничего ещё не случилось.	So peaceful. As if nothing had happened yet.
+Они звали кого-то. И все смотрят на пустой стул.	They were calling out to someone. They're all looking at the empty chair.
+Он жжёт письма. Или снимки. Хотел что-то забыть.	He's burning letters. Or photographs. Something he wanted to forget.
+Она стоит слишком ровно. Так стоят только на последнем снимке.	She's holding herself too still. People only pose like that for their last portrait.
+Штатив… сумка… Это же мой пиджак. Это я.	The tripod… the bag… That's my jacket. That's me.
+Дом не покажет себя просто так. Надо смотреть сквозь стекло.	The house won't give itself up so easily. I have to look through the glass.
+Снимки в прихожей кто-то уже снимал. Надо встать там же, где стоял он.	Someone took those photographs in the entrance hall. I must stand where he stood.
+Ставлю штатив и открываю заслонку. И не отпускаю, пока не кончится выдержка.	Set up the tripod. Open the shutter. Hold it there until the exposure is complete.
+Пластина ничего не стоит, пока не проявлена. Красный свет — там проявочная.	The plate tells me nothing until it's developed. The red light marks the darkroom.
+На посмертных портретах ждут, пока фотограф откроет заслонку. Она ждёт меня.	For a post-mortem portrait, the sitter waits for the photographer to open the shutter. She's waiting for me.
+ПКМ	%Obscura%	%Obscura%
+Выдержка сорвана. При съёмке держите E и оставайтесь рядом.	Exposure interrupted. Hold %Use% and stay beside the camera.	Выдержка сорвана. При съёмке держите %Use% и оставайтесь рядом.
+Выдержка сорвана. Откройте заслонку заново и оставайтесь рядом.	Exposure interrupted. Open the shutter again and stay beside the camera.
+Чтобы упокоить Маргарет, повторите шесть снимков из семейного альбома.\n	To lay Margaret to rest, recreate six photographs from the family album.\n
+Начните с учебного кадра.\nWASD — ходить   ·   E — действие   ·   Tab — помощь	Start with the practice shot.\n%Forward% %Left% %Backward% %Right% — move   ·   %Use% — interact   ·   %Pause% — help	Начните с учебного кадра.\n%Forward% %Left% %Backward% %Right% — ходить   ·   %Use% — действие   ·   %Pause% — помощь
+Ракурс найден. F — поставить камеру.	You've found the angle. Press %Tripod% to set up the camera.	Ракурс найден. %Tripod% — поставить камеру.
+Маргарет рядом. Ищите сцены прошлого по снимкам в альбоме.	Margaret is close. Use the album photographs to find scenes from the past.
+F — штатив · держать E	%Tripod% — set up tripod · hold %Use%	%Tripod% — штатив · держать %Use%
+F — штатив · E — заслонка	%Tripod% — set up tripod · %Use% — open shutter	%Tripod% — штатив · %Use% — заслонка
+Тихий шаг\n	Sneaking\n
+Возьмите обскуру у верстака с красным светом.	Take the hand-held camera obscura from the workbench under the red light.
+Пластина проявляется…	The plate is developing…
+Держите E и оставайтесь рядом с камерой.	Hold %Use% and stay beside the camera.	Держите %Use% и оставайтесь рядом с камерой.
+Оставайтесь рядом до конца выдержки.	Stay beside the camera until the exposure is complete.
+Пробный снимок готов. E или F — забрать камеру и пластину.	Practice shot ready. Press %Use% or %Tripod% to take the camera and plate.	Пробный снимок готов. %Use% или %Tripod% — забрать камеру и пластину.
+Выдержка завершена. E — взять пластину, F — сложить камеру с пластиной.	Exposure complete. %Use% to take the plate, %Tripod% to pack it up with the camera.	Выдержка завершена. %Use% — взять пластину, %Tripod% — сложить камеру с пластиной.
+Выдержка завершена. E — взять пластину.	Exposure complete. Press %Use% to take the plate.	Выдержка завершена. %Use% — взять пластину.
+Проявите пластину у верстака с красным светом.	Develop the plate at the workbench under the red light.
+Вернитесь к учебной камере в прихожей. E — открыть заслонку.	Return to the practice camera in the entrance hall. Press %Use% to open the shutter.	Вернитесь к учебной камере в прихожей. %Use% — открыть заслонку.
+Альбом (J) подскажет ракурс. Найдите сцену через обскуру (ПКМ).	Check the album (%Album%) for the angle. Look for the scene through the camera obscura (%Obscura%).	Альбом (%Album%) подскажет ракурс. Найдите сцену через обскуру (%Obscura%).
+Заберите камеру в прихожей (F) и посмотрите альбом.	Pick up the camera in the entrance hall (%Tripod%) and check the album.	Заберите камеру в прихожей (%Tripod%) и посмотрите альбом.
+У камеры удерживайте E, чтобы начать съёмку.	Hold %Use% at the camera to begin the exposure.	У камеры удерживайте %Use%, чтобы начать съёмку.
+У камеры нажмите E, чтобы открыть заслонку.	Press %Use% at the camera to open the shutter.	У камеры нажмите %Use%, чтобы открыть заслонку.
+Огонь клонился к ней… и умер. Нужен другой огонь.	The flame bent towards her… and died. I need another light.
+Милостивый государь,	Dear Sir,
+пишу вам от отчаяния. Говорят, вы снимаете то, за что другие не берутся.	I write to you in desperation. I am told you photograph subjects no one else will touch.
+После похорон моей жены в доме стало неспокойно. Слуги ушли, я ночую в гостинице.	Since my wife's funeral there has been no peace in the house. The servants have gone. I spend my nights at an inn.
+Мне нужны снимки всех комнат. Мне нужно знать, что она видела.	I need photographs of every room. I need to know what she saw.
+Маргарет говорила, что в обскуру видно больше, чем глазом, — если не торопиться. Её ручная камера осталась в проявочной, в конце коридора.	Margaret used to say that, if one took one's time, one could see more through a camera obscura than with the naked eye. Her hand camera is still in the darkroom at the end of the corridor.
+Большую я хотел увезти, но оставил недалеко от выхода. Не смог. Оставил всё так, как было при ней.	I meant to take the larger camera away, but left it near the exit. I could not bring myself to do it. I left everything just as it was when she was alive.
+Будьте осторожны. Пожалуйста.	Please, sir. Be careful.
+Э. Эшдаун	E. Ashdown
+itsNokttu — 3D, Unity, геймдизайн	itsNokttu — 3D, Unity, game design
+Nana— 2D-графика, персонажи	Nana — 2D art, characters
+Narumitsu — 2D-графика, окружение	Narumitsu — 2D art, environments
+Robin - Композитор	Robin — Composer
+# РЕЖИССУРА	# DIRECTION
+Режиссёр — itsNokttu	Director — itsNokttu
+# СЦЕНАРИЙ	# WRITING
+Сценарист — itsNokttu	Writer — itsNokttu
+# ГЕЙМДИЗАЙН	# GAME DESIGN
+Геймдизайнер — itsNokttu	Game Designer — itsNokttu
+Левел-дизайнер — itsNokttu	Level Designer — itsNokttu
+Идейный дизайнер — Robin	Concept Designer — Robin
+# ХУДОЖЕСТВЕННЫЙ ОТДЕЛ	# ART DEPARTMENT
+Арт-директор — Nana	Art Director — Nana
+Персонажи — Nana, Narumitsu	Character Artists — Nana, Narumitsu
+UX/UI-дизайнер — Narumitsu	UX/UI Designer — Narumitsu
+Художник по окружению — itsNokttu	Environment Artist — itsNokttu
+Технический художник — itsNokttu	Technical Artist — itsNokttu
+# ЗВУК	# AUDIO
+Композитор  — Robin	Composer — Robin
+Саунд-дизайнер — itsNokttu	Sound Designer — itsNokttu
+# ПРОГРАММИРОВАНИЕ	# PROGRAMMING
+Ведущий программист — Claude	Lead Programmer — Claude
+Мини-программист — itsNokttu	Mini Programmer — itsNokttu
+# ТЕСТИРОВАНИЕ	# PLAYTESTING
+Ведущий тестировщик — itsNokttu	Lead Tester — itsNokttu
+Тестировщик, которому было страшно — itsNokttu	Tester who got scared — itsNokttu
+Тестировщик, которому не было страшно — Narumitsu	Tester who didn't get scared — Narumitsu
+Тестировщик, который не смог — Dreddieee	Tester who couldn't do it — Dreddieee
+# ТЫКВЫ	# PUMPKINS
+Тыква 1 — Тыква 1	Pumpkin 1 — Pumpkin 1
+Тыква 2 — Тыква 2	Pumpkin 2 — Pumpkin 2
+Тыква 3 — Тыква 3	Pumpkin 3 — Pumpkin 3
+Тыква 4 — Тыква 4	Pumpkin 4 — Pumpkin 4
+Тыква 5 — Тыква 5	Pumpkin 5 — Pumpkin 5
+Тыква 6 — Тыква 6	Pumpkin 6 — Pumpkin 6
+# ОСОБАЯ БЛАГОДАРНОСТЬ	# SPECIAL THANKS
+Всем хейтерам камер наблюдения	To everyone who hates surveillance cameras
+Моральная поддержка — Dreddieee	Moral Support — Dreddieee
+Выдержка — всем, кто дошёл до конца	And to everyone who made it to the end, for their endurance
+Ни один призрак не пострадал при создании этой игры.	No ghosts were harmed in the making of this game.
+Спасибо за игру	Thank you for playing
+E	%Use%	%Use%
+F   ·   E	%Tripod%   ·   %Use%	%Tripod%   ·   %Use%

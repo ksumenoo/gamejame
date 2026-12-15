@@ -1,3 +1,4 @@
+using Jam.Gameplay;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -55,7 +56,7 @@ namespace Jam.Player
         public event System.Action<FirstPersonController> Footstep;
 
         CharacterController _cc;
-        InputAction _move, _look, _run, _sneak;
+        InputAction _look;
         Vector3 _velocity;
         float _pitch, _bobPhase, _pivotBaseY, _pivotFloorY, _verticalVelocity;
         int _lastStepIndex;
@@ -65,22 +66,12 @@ namespace Jam.Player
             _cc = GetComponent<CharacterController>();
             if (cameraPivot) _pivotBaseY = _pivotFloorY = cameraPivot.localPosition.y;
 
-            _move = new InputAction("Move", InputActionType.Value);
-            _move.AddCompositeBinding("2DVector")
-                .With("Up", "<Keyboard>/w").With("Down", "<Keyboard>/s")
-                .With("Left", "<Keyboard>/a").With("Right", "<Keyboard>/d");
-            _move.AddCompositeBinding("2DVector")
-                .With("Up", "<Keyboard>/upArrow").With("Down", "<Keyboard>/downArrow")
-                .With("Left", "<Keyboard>/leftArrow").With("Right", "<Keyboard>/rightArrow");
-
             _look = new InputAction("Look", InputActionType.Value, "<Mouse>/delta");
-            _run = new InputAction("Run", InputActionType.Button, "<Keyboard>/leftShift");
-            _sneak = new InputAction("Sneak", InputActionType.Button, "<Keyboard>/c");
         }
 
         void OnEnable()
         {
-            _move.Enable(); _look.Enable(); _run.Enable(); _sneak.Enable();
+            _look.Enable();
 #if !UNITY_WEBGL || UNITY_EDITOR
             LockCursor(true); // в браузере без клика игрока захватить курсор нельзя — там захват по первому клику
 #endif
@@ -88,12 +79,12 @@ namespace Jam.Player
 
         void OnDisable()
         {
-            _move.Disable(); _look.Disable(); _run.Disable(); _sneak.Disable();
+            _look.Disable();
         }
 
         void OnDestroy()
         {
-            _move.Dispose(); _look.Dispose(); _run.Dispose(); _sneak.Dispose();
+            _look.Dispose();
         }
 
         void Update()
@@ -102,8 +93,16 @@ namespace Jam.Player
             bool canLook = !InputLocked && Cursor.lockState == CursorLockMode.Locked;
 
             if (canLook) Look(_look.ReadValue<Vector2>());
-            Move(InputLocked ? Vector2.zero : _move.ReadValue<Vector2>());
+            Move(InputLocked ? Vector2.zero : Movement());
             HeadBob();
+        }
+
+        static Vector2 Movement()
+        {
+            int Axis(Command primary, Command alternate) =>
+                GameControls.Held(primary) || GameControls.Held(alternate) ? 1 : 0;
+            return new Vector2(Axis(Command.Right, Command.RightAlt) - Axis(Command.Left, Command.LeftAlt),
+                Axis(Command.Forward, Command.ForwardAlt) - Axis(Command.Backward, Command.BackwardAlt)).normalized;
         }
 
         void Look(Vector2 delta)
@@ -116,8 +115,8 @@ namespace Jam.Player
 
         void Move(Vector2 input)
         {
-            IsSneaking = !InputLocked && (ForceSneak || _sneak.IsPressed());
-            IsRunning = !InputLocked && !IsSneaking && SpeedMultiplier >= 0.99f && _run.IsPressed() && input.y > 0.1f;
+            IsSneaking = !InputLocked && (ForceSneak || GameControls.Held(Command.Sneak));
+            IsRunning = !InputLocked && !IsSneaking && SpeedMultiplier >= 0.99f && GameControls.Held(Command.Run) && input.y > 0.1f;
             float targetSpeed = (IsSneaking ? sneakSpeed : IsRunning ? runSpeed : walkSpeed) * SpeedMultiplier;
 
             Vector3 wish = transform.right * (input.x * StrafeInvert) + transform.forward * input.y;
@@ -192,9 +191,8 @@ namespace Jam.Player
 
         void HandleCursor()
         {
-            var kb = Keyboard.current;
             var mouse = Mouse.current;
-            if (kb != null && kb.escapeKey.wasPressedThisFrame) LockCursor(false);
+            if (!Jam.UI.BindingMenu.ConsumesInput && GameControls.Pressed(Command.Back)) LockCursor(false);
             // в браузере захват курсора — только по клику в уже активной вкладке, иначе Unity падает с «document is not focused»
             else if (mouse != null && mouse.leftButton.wasPressedThisFrame && Cursor.lockState != CursorLockMode.Locked && !InputLocked && Application.isFocused)
                 LockCursor(true);
