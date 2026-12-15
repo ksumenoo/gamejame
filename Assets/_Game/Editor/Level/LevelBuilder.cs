@@ -596,7 +596,9 @@ namespace Jam.EditorTools
                     if (tex)
                     {
                         var (w, h) = FigureSize(tex, PoseHeight(tex.name));
-                        var mat = SaveBillboardMat("M_Past_" + f.file, Color.white);
+                        // Leave headroom for the white dress after the plate's shadow lift and sepia pass.
+                        bool lightDress = f.file == "C_Clara_Sit" || f.file == "C_Clara_SitBed";
+                        var mat = SaveBillboardMat("M_Past_" + f.file, lightDress ? new Color(0.76f, 0.76f, 0.76f) : Color.white);
                         mat.SetTexture("_BaseMap", tex);
                         // зеркало — через развёртку материала (размер квада остаётся положительным)
                         mat.SetTextureScale("_BaseMap", new Vector2(flip ? -1f : 1f, 1f));

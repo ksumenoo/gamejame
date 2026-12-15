@@ -266,24 +266,7 @@ namespace Jam.EditorTools
                 {
                     while (room.viewer.IsOpen || player.InputLocked) yield return null;
                     foreach (var step in CheckAlbum(0)) yield return step;
-                    var first = StoryDirector.Instance.scenes.First(s => s && s.index == 1);
-                    var ghost = Object.FindAnyObjectByType<MargaretAI>();
-                    if (ghost) ghost.Calm(120f, player.transform.position);
-                    forward = first.viewPoint.forward;
-                    forward.y = 0f;
-                    forward.Normalize();
-                    camera.PlaceAt(AutoPlaytest.Floor(first.viewPoint.position), forward);
-                    AutoPlaytest.Teleport(player, station.transform.position - forward * 0.9f, forward);
-                    until = Time.time + 0.6f;
-                    while (Time.time < until) yield return null;
-                    station.Interact(room.interactor);
-                    while (station.Current == CameraStation.State.Exposing) yield return null;
-                    Require(station.Current == CameraStation.State.PlateReady && camera.TryPickUp(), "First shot unavailable");
-                    AutoPlaytest.Teleport(player, room.standPoint.position, room.standPoint.forward);
-                    room.Interact(room.interactor);
-                    while (room.Busy || room.viewer.IsOpen || player.InputLocked) yield return null;
-                    Require(first.Current == PastScene.State.Developed && StoryDirector.Instance.DevelopedStoryShots == 1,
-                        "First scene not credited");
+                    foreach (var step in DevelopStoryPrint(1, null)) yield return step;
                     foreach (var step in CheckAlbum(1)) yield return step;
                 }
                 ConfirmReset();
@@ -291,6 +274,61 @@ namespace Jam.EditorTools
                 Require(!SaveGame.HasSave, "Practice save leaked");
                 Debug.Log("[Practice] PASS " + key);
             }
+        }
+
+        public static void StartPrintChecks() => StartMuted(CheckPrints());
+
+        static IEnumerator CheckPrints()
+        {
+            var prefs = typeof(SaveGame).Assembly.GetType("Jam.GamePrefs");
+            Require((bool)prefs.GetProperty("Exhibition", Hidden).GetValue(null), "Visitor profile required");
+            var key = (string)typeof(SaveGame).GetProperty("KeyData", Hidden).GetValue(null);
+            prefs.GetMethod("SetString", Hidden).Invoke(null, new object[] { key, "{\"developed\":[0]}" });
+            GameSession.ContinueGame();
+            while (!StoryDirector.Instance || StoryDirector.Instance.DevelopedCount != 1) yield return null;
+            var directory = System.IO.Directory.CreateDirectory("Builds/KamaDev/Checks/" + DateTime.Now.ToString("yyyyMMdd-HHmmss-fff"));
+            for (int i = 1; i <= 2; i++)
+                foreach (var step in DevelopStoryPrint(i, directory.FullName)) yield return step;
+            ConfirmReset();
+            while (SceneManager.GetActiveScene().name != GameSession.MenuScene) yield return null;
+            Debug.Log("[Print] PASS " + directory.FullName);
+        }
+
+        static IEnumerable DevelopStoryPrint(int index, string directory)
+        {
+            var room = Object.FindAnyObjectByType<Darkroom>();
+            var camera = Object.FindAnyObjectByType<PortableCamera>();
+            var station = camera.GetComponent<CameraStation>();
+            var player = room.player;
+            var scene = StoryDirector.Instance.scenes.First(s => s && s.index == index);
+            var ghost = Object.FindAnyObjectByType<MargaretAI>();
+            if (ghost) ghost.Calm(120f, player.transform.position);
+            var forward = scene.viewPoint.forward;
+            forward.y = 0f;
+            forward.Normalize();
+            camera.PlaceAt(AutoPlaytest.Floor(scene.viewPoint.position), forward);
+            AutoPlaytest.Teleport(player, station.transform.position - forward * 0.9f, forward);
+            float until = Time.time + 0.6f;
+            while (Time.time < until) yield return null;
+            station.Interact(room.interactor);
+            while (station.Current == CameraStation.State.Exposing) yield return null;
+            Require(station.Current == CameraStation.State.PlateReady && camera.TryPickUp(), "Shot unavailable " + index);
+            AutoPlaytest.Teleport(player, room.standPoint.position, room.standPoint.forward);
+            room.Interact(room.interactor);
+            while (room.Busy) yield return null;
+            Require(scene.Current == PastScene.State.Developed && StoryDirector.Instance.DevelopedStoryShots == index,
+                "Scene not credited " + index);
+            if (directory != null)
+            {
+                until = Time.unscaledTime + room.viewer.developSeconds + 0.6f;
+                while (Time.unscaledTime < until) yield return null;
+                Require(room.viewer.IsOpen, "Print closed early");
+                string path = System.IO.Path.Combine(directory, "scene" + index + ".png");
+                ScreenCapture.CaptureScreenshot(path, 2);
+                while (!System.IO.File.Exists(path)) yield return null;
+                Debug.Log("[Print] " + path);
+            }
+            while (room.viewer.IsOpen || player.InputLocked) yield return null;
         }
 
         static IEnumerable CheckAlbum(int count)
