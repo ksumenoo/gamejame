@@ -37,9 +37,18 @@ namespace Jam.Gameplay
         /// <summary>Потерять пластины (призрак дотянулся).</summary>
         public void DropAll()
         {
+            ReleasePlates();
+            Changed?.Invoke(this);
+        }
+
+        // During tray development the inventory still owns the images. Do not notify
+        // partially destroyed HUD listeners when the player leaves the scene.
+        void OnDestroy() => ReleasePlates();
+
+        void ReleasePlates()
+        {
             foreach (var p in _plates) p.Release();
             _plates.Clear();
-            Changed?.Invoke(this);
         }
     }
 }
