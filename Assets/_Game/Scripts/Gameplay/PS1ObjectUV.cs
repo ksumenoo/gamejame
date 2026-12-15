@@ -28,10 +28,10 @@ namespace Jam.Gameplay
 
         static void ApplyAll()
         {
-            foreach (var c in Object.FindObjectsByType<FirstPersonController>(FindObjectsInactive.Include, FindObjectsSortMode.None)) Apply(c.gameObject);
-            foreach (var c in Object.FindObjectsByType<Door>(FindObjectsInactive.Include, FindObjectsSortMode.None)) Apply(c.gameObject);
-            foreach (var c in Object.FindObjectsByType<PortableCamera>(FindObjectsInactive.Include, FindObjectsSortMode.None)) Apply(c.gameObject);
-            foreach (var c in Object.FindObjectsByType<Poltergeist>(FindObjectsInactive.Include, FindObjectsSortMode.None)) Apply(c.gameObject);
+            foreach (var c in Object.FindObjectsByType<FirstPersonController>(FindObjectsInactive.Include)) Apply(c.gameObject);
+            foreach (var c in Object.FindObjectsByType<Door>(FindObjectsInactive.Include)) Apply(c.gameObject);
+            foreach (var c in Object.FindObjectsByType<PortableCamera>(FindObjectsInactive.Include)) Apply(c.gameObject);
+            foreach (var c in Object.FindObjectsByType<Poltergeist>(FindObjectsInactive.Include)) Apply(c.gameObject);
         }
 
         /// <summary>Перевести все PS1-материалы под объектом на привязку к модели.</summary>

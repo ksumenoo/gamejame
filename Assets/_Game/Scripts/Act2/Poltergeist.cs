@@ -59,7 +59,7 @@ namespace Jam.Gameplay
         {
             if (All.Count > 0) return;
             var groups = new Dictionary<string, List<Transform>>();
-            foreach (var r in FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
+            foreach (var r in FindObjectsByType<MeshRenderer>())
             {
                 string k = GroupKey(r.name);
                 if (k == null) continue;
@@ -68,7 +68,7 @@ namespace Jam.Gameplay
             }
             // тыквы (P_pumpkin…): каждая — своя вещь, разбивается на месте
             var pumpkins = new Dictionary<Transform, List<Transform>>();
-            foreach (var r in FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
+            foreach (var r in FindObjectsByType<MeshRenderer>())
             {
                 if (r.name.IndexOf("pumpkin", System.StringComparison.OrdinalIgnoreCase) < 0) continue;
                 var root = r.transform;

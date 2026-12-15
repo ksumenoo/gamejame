@@ -83,7 +83,7 @@ namespace Jam.Gameplay
         {
             if (!flame) return false;
             Vector3 p = flame.transform.position;
-            foreach (var st in FindObjectsByType<CameraStation>(FindObjectsSortMode.None))
+            foreach (var st in FindObjectsByType<CameraStation>())
             {
                 if (!st || !st.obscura) continue;
                 var pc = st.GetComponent<PortableCamera>();

@@ -211,7 +211,7 @@ namespace Jam.Gameplay
             var cc = player ? player.GetComponent<CharacterController>() : null;
             if (!cc) return;
             int n = 0;
-            foreach (var col in FindObjectsByType<Collider>(FindObjectsSortMode.None))
+            foreach (var col in FindObjectsByType<Collider>())
             {
                 if (!col || col == cc || col.isTrigger) continue;
                 if (col.GetComponentInParent<FirstPersonController>()) continue;
@@ -299,7 +299,7 @@ namespace Jam.Gameplay
             inward = inward.sqrMagnitude > 1e-4f ? inward.normalized : Vector3.forward;
             Vector3 best = exitPos + inward * 1.6f;
             float bestD = 4.5f;
-            foreach (var r in FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
+            foreach (var r in FindObjectsByType<MeshRenderer>())
             {
                 if (!r.enabled) continue;
                 string n = r.name.ToLowerInvariant() + "|" + (r.transform.parent ? r.transform.parent.name.ToLowerInvariant() : "");
@@ -439,7 +439,7 @@ namespace Jam.Gameplay
             Vector3 ph = photographer.transform.position;
             Door best = null;
             float bestScore = float.MinValue;
-            foreach (var d in FindObjectsByType<Door>(FindObjectsSortMode.None))
+            foreach (var d in FindObjectsByType<Door>())
             {
                 if (!d || !d.isActiveAndEnabled) continue;
                 float dist = Vector3.Distance(d.transform.position, ph);

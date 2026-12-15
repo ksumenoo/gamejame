@@ -380,7 +380,7 @@ namespace Jam.Gameplay
         void DarkenHouse(Darkroom room)
         {
             bool InRoom(Vector3 p) => room && room.roomBounds.size != Vector3.zero && room.roomBounds.Contains(p);
-            foreach (var l in FindObjectsByType<Light>(FindObjectsSortMode.None))
+            foreach (var l in FindObjectsByType<Light>())
             {
                 if (!l || !l.enabled) continue;
                 if (room && (l == room.redLight || l == room.roomLight)) continue;
@@ -390,7 +390,7 @@ namespace Jam.Gameplay
                 l.enabled = false;
                 _darkLights.Add(l);
             }
-            foreach (var t in FindObjectsByType<Transform>(FindObjectsSortMode.None))
+            foreach (var t in FindObjectsByType<Transform>())
             {
                 if (t.name != "FlameDot" || !t.gameObject.activeSelf || InRoom(t.position)) continue;
                 t.gameObject.SetActive(false);
