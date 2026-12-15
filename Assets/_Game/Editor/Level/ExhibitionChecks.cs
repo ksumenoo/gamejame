@@ -75,12 +75,25 @@ namespace Jam.EditorTools
             double worst = 0;
             for (int i = 1; i <= 10; i++)
             {
+                if (i == 2) GameSettings.SetShowText(false);
+                if (i == 3) GameSettings.SetShowHints(false);
                 GameSession.StartGame();
                 while (SceneManager.GetActiveScene().name != GameSession.GameScene || !StoryDirector.Instance)
                     yield return null;
                 int frame = Time.frameCount;
                 while (Time.frameCount < frame + 5) yield return null;
                 Require(!SaveGame.HasSave && StoryDirector.Instance.DevelopedCount == 0, "Dirty new game");
+                var intro = Object.FindAnyObjectByType<IntroLetter>();
+                if (i == 2)
+                {
+                    Require(intro && intro.houseImage && intro.houseImage.gameObject.activeInHierarchy &&
+                        (!intro.paper || !intro.paper.gameObject.activeInHierarchy), "Blank letter");
+                    var credits = Object.FindAnyObjectByType<EndCredits>(FindObjectsInactive.Include);
+                    Require(credits && credits.ShowAsync().GetAwaiter().IsCompleted, "Invisible credits");
+                    Debug.Log("[Stand] House visible, paper hidden and credits skipped");
+                }
+                if (i == 3) Require(intro && intro.paper && intro.paper.gameObject.activeInHierarchy &&
+                    GameSettings.ShowText && !GameSettings.ShowHints, "Hints hid the letter");
                 Inject("{\"developed\":[0]}");
                 GameSettings.SetShowHints(false);
                 GameLanguage.Toggle();

@@ -114,8 +114,16 @@ namespace Jam.Gameplay
                     audioSource.DOFade(0.7f, 2f).SetLink(gameObject);
                 }
 
-                await PlayLetterAsync(lines, ct);
-                if (!_skipped) await PlayHouseAsync(ct);
+                if (GameSettings.ShowText)
+                {
+                    await PlayLetterAsync(lines, ct);
+                    if (!_skipped) await PlayHouseAsync(ct);
+                }
+                else
+                {
+                    if (paper) paper.gameObject.SetActive(false);
+                    await PlayHouseAsync(ct, narrate: true);
+                }
             }
             catch (OperationCanceledException) { }
             finally
@@ -277,13 +285,20 @@ namespace Jam.Gameplay
             _ => secondsPerChar,
         };
 
-        async UniTask PlayHouseAsync(CancellationToken ct)
+        async UniTask PlayHouseAsync(CancellationToken ct, bool narrate = false)
         {
-            if (audioSource && arrival) audioSource.PlayOneShot(arrival);
             if (!houseImage || !houseImage.texture)
             {
+                if (narrate) return;
                 await UniTask.Delay(1500, cancellationToken: ct);
                 return;
+            }
+            if (audioSource && arrival) audioSource.PlayOneShot(arrival);
+            float voiceEnd = 0f;
+            if (narrate && audioSource && voiceOver && GameSettings.Master > 0f && !audioSource.mute)
+            {
+                audioSource.PlayOneShot(voiceOver);
+                voiceEnd = Time.time + voiceOver.length;
             }
             houseImage.gameObject.SetActive(true);
             Material mat = null;
@@ -304,7 +319,7 @@ namespace Jam.Gameplay
             float d = 0f;
             var tw = DOTween.To(() => d, v => { d = v; if (mat) mat.SetFloat(DevelopId, v); }, 1f, 3f).SetEase(Ease.InQuad).SetLink(gameObject);
             while (tw.IsActive() && !tw.IsComplete() && !_skipped) await UniTask.Yield(PlayerLoopTiming.Update, ct);
-            float until = Time.time + 2.5f;
+            float until = Mathf.Max(Time.time + 2.5f, voiceEnd);
             await UniTask.WaitUntil(() => Time.time >= until || _skipped, cancellationToken: ct);
             if (audioSource) audioSource.DOFade(0f, 1f).SetLink(gameObject);
             if (mat) Destroy(mat, 3f);

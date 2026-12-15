@@ -65,6 +65,7 @@ namespace Jam.Gameplay
 
         public async UniTask ShowAsync()
         {
+            if (!GameSettings.ShowText) return;
             var file = Resources.Load<TextAsset>("Text/credits");
             if (file) credits = file.text;
             Jam.Audio.GameMusic.FadeOut(); // у титров своя музыка
