@@ -27,12 +27,17 @@ namespace Jam.EditorTools
         }
 
         public static void StartChecks(bool finale = false, bool scare = false, bool transitions = false)
+            => StartMuted(transitions ? CheckTransitions() : finale ? CheckFinale(scare) : Check());
+
+        public static void StartTutorialChecks() => StartMuted(CheckTutorial());
+
+        static void StartMuted(IEnumerator checks)
         {
             if (run != null || !Application.isPlaying || !EditorUtility.audioMasterMute ||
                 SceneManager.GetActiveScene().name != GameSession.MenuScene) return;
             background = Application.runInBackground;
             Application.runInBackground = true;
-            run = transitions ? CheckTransitions() : finale ? CheckFinale(scare) : Check();
+            run = checks;
             timeout = EditorApplication.timeSinceStartup + 150;
             EditorApplication.update += Tick;
         }
@@ -197,6 +202,71 @@ namespace Jam.EditorTools
             Require(resets.Length == 1, "Expected exactly one staff reset controller");
             typeof(ExhibitionReset).GetField("deadline", InstanceHidden).SetValue(resets[0], Time.unscaledTime + 5f);
             typeof(ExhibitionReset).GetMethod("Confirm", InstanceHidden).Invoke(resets[0], null);
+        }
+
+        static IEnumerator CheckTutorial()
+        {
+            var prefs = typeof(SaveGame).Assembly.GetType("Jam.GamePrefs");
+            Require((bool)prefs.GetProperty("Exhibition", Hidden).GetValue(null), "Visitor profile required");
+            foreach (var key in new[] { "E", "F" })
+            {
+                GameSession.StartGame();
+                while (!StoryDirector.Instance || !GearPickup.Waiting) yield return null;
+                int frame = Time.frameCount;
+                while (Time.frameCount < frame + 6) yield return null;
+                var camera = Object.FindAnyObjectByType<PortableCamera>();
+                var station = camera.GetComponent<CameraStation>();
+                var room = Object.FindAnyObjectByType<Darkroom>();
+                var intro = Object.FindAnyObjectByType<IntroLetter>();
+                var player = room.player;
+                while (player.InputLocked)
+                {
+                    typeof(IntroLetter).GetField("_skipped", InstanceHidden).SetValue(intro, true);
+                    yield return null;
+                }
+                Require(!camera.TryPickUp(), "Camera available before practice");
+                AutoPlaytest.Teleport(player, room.standPoint.position, room.standPoint.forward);
+                Object.FindAnyObjectByType<GearPickup>().Interact(room.interactor);
+                var forward = station.transform.forward;
+                forward.y = 0f;
+                var spot = station.transform.position - forward.normalized * 0.9f;
+                AutoPlaytest.Teleport(player, spot, forward);
+                float until = Time.time + 0.6f;
+                while (Time.time < until) yield return null;
+                station.Interact(room.interactor);
+                Require(station.Current == CameraStation.State.Exposing && !camera.TryPickUp(), "Shutter lock failed");
+                station.Interact(room.interactor);
+                while (station.Current == CameraStation.State.Exposing) yield return null;
+                Require(station.Current == CameraStation.State.PlateReady && !camera.PickupLocked, "No practice shot");
+                AutoPlaytest.Teleport(player, room.standPoint.position, room.standPoint.forward);
+                frame = Time.frameCount;
+                while (Time.frameCount < frame + 6) yield return null;
+                var hints = Object.FindAnyObjectByType<TutorialHints>();
+                var objective = (string)typeof(TutorialHints).GetMethod("PhotoObjective", InstanceHidden)
+                    .Invoke(hints, new object[] { false });
+                Require(objective.Contains("Вернитесь в прихожую") && !camera.IsCarried &&
+                    station.Current == CameraStation.State.PlateReady && camera.inventory.Count == 0 &&
+                    StoryDirector.Instance.DevelopedCount == 0 && !SaveGame.HasSave, "Walk-away guard failed: " + objective);
+                Debug.Log("[Practice] Walk-away and repeated shutter passed");
+                AutoPlaytest.Teleport(player, spot, forward);
+                if (key == "E") station.Interact(room.interactor);
+                else Require(camera.TryPickUp(), "F pickup failed");
+                station.Interact(room.interactor);
+                Require(camera.IsCarried && !camera.TryPickUp() && !camera.TryPlace() &&
+                    camera.inventory.Count == 1 && station.Current == CameraStation.State.Idle, "Duplicate or lost practice gear");
+                Debug.Log("[Practice] " + key + " picked up exactly one plate and retained the camera");
+                AutoPlaytest.Teleport(player, room.standPoint.position, room.standPoint.forward);
+                room.Interact(room.interactor);
+                while (room.Busy) yield return null;
+                Require(camera.IsCarried && camera.inventory.Count == 0 && StoryDirector.Instance.DevelopedCount == 1 &&
+                    StoryDirector.Instance.DevelopedStoryShots == 0 && SaveGame.HasSave &&
+                    !(bool)typeof(PortableCamera).GetProperty("AwaitingPracticeDevelopment", InstanceHidden).GetValue(camera),
+                    "Practice development did not unlock placement");
+                ConfirmReset();
+                while (SceneManager.GetActiveScene().name != GameSession.MenuScene) yield return null;
+                Require(!SaveGame.HasSave, "Practice save leaked");
+                Debug.Log("[Practice] PASS " + key);
+            }
         }
 
         static IEnumerator CheckTransitions()

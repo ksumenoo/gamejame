@@ -47,6 +47,7 @@ namespace Jam.Gameplay
 
         /// <summary>Нулевая сцена: штатив Маргарет нельзя унести, пока с него не снят снимок.</summary>
         public bool PickupLocked { get; set; }
+        internal bool AwaitingPracticeDevelopment { get; set; }
 
         void Awake()
         {
@@ -75,6 +76,11 @@ namespace Jam.Gameplay
         public bool TryPlace()
         {
             if (!IsCarried || !player) return false;
+            if (AwaitingPracticeDevelopment && inventory && inventory.Count > 0)
+            {
+                Hint(GameLanguage.Get("Проявите пластину у верстака с красным светом."));
+                return false;
+            }
             Vector3 fwd = player.transform.forward;
             fwd.y = 0f;
             if (fwd.sqrMagnitude < 1e-4f) return false;
@@ -190,6 +196,7 @@ namespace Jam.Gameplay
             {
                 if (!inventory || !inventory.HasRoom) { Hint(GameLanguage.Get("Сумка полна — сначала проявите пластины.")); return false; }
                 bool tutorial = _station.CollectTutorialCamera;
+                AwaitingPracticeDevelopment = tutorial;
                 inventory.Add(_station.TakePlate());
                 if (tutorial) Hint(GameLanguage.Get("Камера и пластина у вас. Идите к верстаку с красным светом."));
             }

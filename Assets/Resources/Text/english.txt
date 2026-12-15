@@ -256,3 +256,4 @@ E	%Use%	%Use%
 F   ·   E	%Tripod%   ·   %Use%	%Tripod%   ·   %Use%
 
 Остановитесь и снова удерживайте E	Stand still and hold %Use% again	Остановитесь и снова удерживайте %Use%
+Вернитесь в прихожую и посмотрите на камеру. Заберите её вместе с пластиной.	Return to the entrance hall and look at the camera. Take it with the plate.

@@ -272,6 +272,7 @@ namespace Jam.Gameplay
         {
             if (_zeroDeveloped) return;
             _zeroDeveloped = true;
+            if (_portable) _portable.AwaitingPracticeDevelopment = false;
             if (_story) _story.SceneDeveloped -= OnSceneDeveloped;
             // первая пластина проявлена — дом «открывается»: сцены 1–4 видны, Маргарет снова в стекле, и она просыпается
             foreach (var h in _held) if (h && h.Current == PastScene.State.Hidden) h.SetState(PastScene.State.Visible);

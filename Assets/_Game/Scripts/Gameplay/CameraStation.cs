@@ -158,7 +158,7 @@ namespace Jam.Gameplay
 
         public bool CanInteract(Interactor who) => Current switch
         {
-            State.Idle => obscura && !obscura.IsExposing,
+            State.Idle => (!_portable || !_portable.IsCarried) && obscura && !obscura.IsExposing,
             State.PlateReady => TryGetInventory(who, out var inv) && inv.HasRoom,
             _ => false,
         };
@@ -168,6 +168,7 @@ namespace Jam.Gameplay
             switch (Current)
             {
                 case State.Idle:
+                    if (!CanInteract(who)) return;
                     _holder = who;
                     OpenShutter();
                     break;

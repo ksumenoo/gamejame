@@ -294,7 +294,13 @@ namespace Jam.Gameplay
                 return _station.holdToExpose ? GameLanguage.Get("Держите E и оставайтесь рядом с камерой.") : GameLanguage.Get("Оставайтесь рядом до конца выдержки.");
             if (_station.Current == CameraStation.State.PlateReady && inventory && inventory.HasRoom)
             {
-                if (_station.CollectTutorialCamera) return GameLanguage.Get("Пробный снимок готов. E или F — забрать камеру и пластину.");
+                if (_station.CollectTutorialCamera)
+                {
+                    if (player && portable && portable.interactor &&
+                        Vector3.Distance(player.transform.position, _station.transform.position) > portable.interactor.range)
+                        return GameLanguage.Get("Вернитесь в прихожую и посмотрите на камеру. Заберите её вместе с пластиной.");
+                    return GameLanguage.Get("Пробный снимок готов. E или F — забрать камеру и пластину.");
+                }
                 return !portable.PickupLocked
                     ? GameLanguage.Get("Выдержка завершена. E — взять пластину, F — сложить камеру с пластиной.")
                     : GameLanguage.Get("Выдержка завершена. E — взять пластину.");

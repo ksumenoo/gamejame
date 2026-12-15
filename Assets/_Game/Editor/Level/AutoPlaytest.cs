@@ -234,7 +234,7 @@ namespace Jam.EditorTools
             return new Vector3(p.x, 0f, p.z);
         }
 
-        static void Teleport(FirstPersonController fpc, Vector3 pos, Vector3 look)
+        internal static void Teleport(FirstPersonController fpc, Vector3 pos, Vector3 look)
         {
             look.y = 0f;
             if (look.sqrMagnitude < 1e-4f) look = fpc.transform.forward;
