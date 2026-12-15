@@ -296,6 +296,68 @@ namespace Jam.EditorTools
 
         public static void StartBatchChecks() => StartMuted(CheckBatch());
 
+        public static void StartSupplyChecks() => StartMuted(CheckSupplies());
+
+        static IEnumerator CheckSupplies()
+        {
+            var prefs = typeof(SaveGame).Assembly.GetType("Jam.GamePrefs");
+            Require((bool)prefs.GetProperty("Exhibition", Hidden).GetValue(null), "Visitor profile required");
+            var key = (string)typeof(SaveGame).GetProperty("KeyData", Hidden).GetValue(null);
+            var original = PlayerPrefs.GetString(key, null);
+            prefs.GetMethod("SetString", Hidden).Invoke(null, new object[] { key, "{\"developed\":[0],\"flash\":0}" });
+            GameSession.ContinueGame();
+            while (!StoryDirector.Instance || StoryDirector.Instance.DevelopedCount != 1) yield return null;
+            var room = Object.FindAnyObjectByType<Darkroom>();
+            var death = Object.FindAnyObjectByType<DeathAndCheckpoint>();
+            var flash = Object.FindAnyObjectByType<Jam.Player.MagnesiumFlash>();
+            int empty = 0, fired = 0, changes = 0;
+            flash.Empty += _ => empty++;
+            flash.Fired += _ => fired++;
+            flash.ChargesChanged += _ => changes++;
+            Require(flash.Charges == 0 && flash.maxCharges == 3, "Empty checkpoint refilled");
+            flash.Fire();
+            Require(empty == 1 && fired == 0 && changes == 0 && flash.Charges == 0, "Empty flash spent a charge");
+            room.Interact(room.interactor);
+            room.Interact(room.interactor);
+            Require(flash.Charges == 3 && changes == 1 && !room.CanInteract(room.interactor), "Supply duplicated");
+            flash.Fire();
+            flash.Fire();
+            Require(flash.Charges == 2 && fired == 1 && changes == 2, "Cooldown spent an extra charge");
+            Debug.Log("[Supplies] Empty save, dry flash, refill and cooldown passed");
+            foreach (var step in TakeStoryShot(1)) yield return step;
+            room.Interact(room.interactor);
+            Require(room.Busy && flash.Charges == 2, "Bench refilled instead of developing");
+            while (room.Busy || room.viewer.IsOpen || room.player.InputLocked) yield return null;
+            Require(flash.Charges == 2 && changes == 2 && StoryDirector.Instance.DevelopedStoryShots == 1,
+                "Unexpected reward on development");
+            room.Interact(room.interactor);
+            Require(flash.Charges == 3 && changes == 3, "Missing explicit refill");
+            flash.Fire();
+            Require(flash.Charges == 2 && fired == 2, "Second flash failed");
+            var album = Object.FindAnyObjectByType<FamilyAlbum>();
+            var slot = album.frames.First(f => f && f.sceneIndex == 1);
+            var developed = typeof(AlbumFrame).GetProperty("DevelopedPhoto", InstanceHidden);
+            var saved = (Texture)developed.GetValue(slot);
+            while (room.inventory.HasRoom)
+            {
+                var image = new RenderTexture(32, 32, 0);
+                image.Create();
+                Require(room.inventory.Add(new Jam.Exposure.Plate { Image = image }), "Missing plate");
+            }
+            var pending = room.inventory.Plates.ToArray();
+            typeof(MargaretAI).GetMethod("Catch", InstanceHidden).Invoke(death.margaret, null);
+            Require(room.player.InputLocked && pending.Length == 3, "Death not started");
+            while (room.player.InputLocked) yield return null;
+            Require(room.inventory.Count == 0 && pending.All(p => !p.Image) && saved &&
+                saved == (Texture)developed.GetValue(slot) && StoryDirector.Instance.DevelopedStoryShots == 1 &&
+                SaveGame.HasSave && flash.Charges == 2 && changes == 4 && !room.interactor.Locked,
+                "Death changed magnesium or saved photograph, or left undeveloped plates");
+            ConfirmReset();
+            while (SceneManager.GetActiveScene().name != GameSession.MenuScene) yield return null;
+            Require(PlayerPrefs.GetString(key, null) == original && !SaveGame.HasSave, "Profile leaked");
+            Debug.Log("[Supplies] PASS bench priority, three plates lost, album and two charges retained");
+        }
+
         static IEnumerator CheckBatch()
         {
             var prefs = typeof(SaveGame).Assembly.GetType("Jam.GamePrefs");
