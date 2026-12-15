@@ -81,7 +81,7 @@ namespace Jam.Gameplay
         static float s_baseLook = -1f;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics()
+        internal static void ResetStatics()
         {
             s_baseLook = -1f;
             showText = showHints = null;

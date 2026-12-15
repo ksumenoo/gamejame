@@ -34,6 +34,15 @@ namespace Jam
             GameLanguage.SetExhibitionLanguage();
         }
 
+        internal static void ResetVisitor()
+        {
+            if (!Exhibition) return;
+            BeginSession();
+            Gameplay.GameSettings.ResetStatics();
+            GameControls.RestoreDefaults();
+            Gameplay.SaveGame.PendingRestore = false;
+        }
+
         static T Read<T>(string key, T fallback) =>
             session.TryGetValue(key, out var value) && value is T typed ? typed : fallback;
 
