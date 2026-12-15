@@ -5,6 +5,8 @@ using System.Reflection;
 using Jam.Gameplay;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.SceneManagement;
 using Object = UnityEngine.Object;
 
@@ -23,13 +25,13 @@ namespace Jam.EditorTools
             if (!ok) throw new InvalidOperationException(step);
         }
 
-        public static void StartChecks(bool finale = false)
+        public static void StartChecks(bool finale = false, bool scare = false)
         {
             if (run != null || !Application.isPlaying || !EditorUtility.audioMasterMute ||
                 SceneManager.GetActiveScene().name != GameSession.MenuScene) return;
             background = Application.runInBackground;
             Application.runInBackground = true;
-            run = finale ? CheckFinale() : Check();
+            run = finale ? CheckFinale(scare) : Check();
             timeout = EditorApplication.timeSinceStartup + 150;
             EditorApplication.update += Tick;
         }
@@ -45,19 +47,20 @@ namespace Jam.EditorTools
             }
             catch (Exception e) { Debug.LogException(e); }
             EditorApplication.update -= Tick;
+            (run as IDisposable)?.Dispose();
             run = null;
             Application.runInBackground = background;
             EditorApplication.isPlaying = false;
         }
 
-        static IEnumerator CheckFinale()
+        static IEnumerator CheckFinale(bool scare)
         {
             var prefs = typeof(SaveGame).Assembly.GetType("Jam.GamePrefs");
             Require((bool)prefs.GetProperty("Exhibition", Hidden).GetValue(null), "Visitor profile required");
             var key = (string)typeof(SaveGame).GetProperty("KeyData", Hidden).GetValue(null);
             var original = PlayerPrefs.GetString(key, null);
             prefs.GetMethod("SetString", Hidden).Invoke(null, new object[] { key,
-                "{\"developed\":[0,1,2,3,4,5,6],\"act2\":false,\"flash\":1}" });
+                "{\"developed\":[0,1,2,3,4,5,6],\"act2\":" + (scare ? "true" : "false") + ",\"flash\":1}" });
             GameSession.ContinueGame();
             while (!Act2Director.Instance || !Act2Director.Instance.Active) yield return null;
             var act = Act2Director.Instance;
@@ -77,10 +80,53 @@ namespace Jam.EditorTools
                 Object.FindAnyObjectByType<FearMeterUI>().GetComponent<CanvasGroup>().alpha > 0.95f,
                 "Stale scare, meter or lock after exposure");
             Debug.Log("[Finale] Restart after full exposure passed");
-            var candles = Candelabra.All.Where(c => c && c.HasFlame && c.IsLit).ToArray();
-            Require(candles.Length > 0, "Missing candles");
-            foreach (var candle in candles) candle.Extinguish();
-            Debug.Log("[Finale] Candles out: " + candles.Length + ", photographer: " + p.Current);
+            if (scare)
+            {
+                var settings = InputSystem.settings;
+                var routing = settings.editorInputBehaviorInPlayMode;
+                var focus = settings.backgroundBehavior;
+                Keyboard keyboard = null;
+                try
+                {
+                    settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+                    settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+                    keyboard = InputSystem.AddDevice<Keyboard>();
+                    p.Freeze();
+                    var target = p.transform.position + Vector3.forward * 0.8f;
+                    target.y = act.player.transform.position.y;
+                    act.player.Teleport(target, act.player.transform.rotation);
+                    var final = p.GetComponent<PhotographerFinalScare>();
+                    Require(final && final.whiteFlash, "Missing scare after restart");
+                    InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.E));
+                    while (!act.interactor.UseHeld) yield return null;
+                    final.Interact(act.interactor);
+                    while (final.whiteFlash.alpha < 0.15f) yield return null;
+                    InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                    while (act.interactor.UseHeld || final.whiteFlash.alpha > 0f) yield return null;
+                    Require(p.Current == LivingPhotographer.State.Petrified, "Early release triggered escape");
+                    Debug.Log("[Finale] Short hold cancelled");
+                    InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.E));
+                    while (!act.interactor.UseHeld) yield return null;
+                    final.Interact(act.interactor);
+                    while (p.Current == LivingPhotographer.State.Petrified) yield return null;
+                    Require(p.Current == LivingPhotographer.State.Fleeing || p.Current == LivingPhotographer.State.Gone,
+                        "Full hold failed");
+                    Debug.Log("[Finale] Full hold triggered escape");
+                }
+                finally
+                {
+                    if (keyboard != null) InputSystem.RemoveDevice(keyboard);
+                    settings.editorInputBehaviorInPlayMode = routing;
+                    settings.backgroundBehavior = focus;
+                }
+            }
+            else
+            {
+                var candles = Candelabra.All.Where(c => c && c.HasFlame && c.IsLit).ToArray();
+                Require(candles.Length > 0, "Missing candles");
+                foreach (var candle in candles) candle.Extinguish();
+                Debug.Log("[Finale] Candles out: " + candles.Length + ", photographer: " + p.Current);
+            }
             DroppedPlate plate;
             while (!(plate = Object.FindAnyObjectByType<DroppedPlate>())) yield return null;
             Require(p.Current == LivingPhotographer.State.Gone && plate.CanInteract(act.interactor), "Plate locked");
