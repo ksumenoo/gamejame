@@ -18,6 +18,7 @@ namespace Jam.Gameplay
         public event Action Done;
 
         Interactor _holder;
+        CapsuleCollider _temporaryTarget;
         float _t;
         bool _done;
 
@@ -35,12 +36,17 @@ namespace Jam.Gameplay
             // луч взгляда должен попадать в фигуру: невидимый триггер в рост человека
             if (!GetComponent<Collider>())
             {
-                var c = gameObject.AddComponent<CapsuleCollider>();
+                var c = _temporaryTarget = gameObject.AddComponent<CapsuleCollider>();
                 c.isTrigger = true;
                 c.height = 1.9f;
                 c.radius = 0.45f;
                 c.center = new Vector3(0f, 0.95f, 0f);
             }
+        }
+
+        void OnDestroy()
+        {
+            if (_temporaryTarget) Destroy(_temporaryTarget);
         }
 
         void Update()

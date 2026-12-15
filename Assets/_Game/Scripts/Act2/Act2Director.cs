@@ -232,6 +232,12 @@ namespace Jam.Gameplay
         {
             if (_debugJump.WasPressedThisFrame() && !Active && Application.isEditor) DebugJump();
             if (!Active || _restarting || _finished || !player) return;
+            // A flash can fill the meter between updates, even outside a tripod's view.
+            if (Exposure01 >= 1f)
+            {
+                RestartAsync(destroyCancellationToken).Forget();
+                return;
+            }
 
             Vector3 body = player.transform.position + Vector3.up * 0.9f;
             bool seen = PhotographerCamera.All.Any(c => c && c.Sees(body));
@@ -249,7 +255,7 @@ namespace Jam.Gameplay
 
         void OnCandleOut(Candelabra c)
         {
-            if (!Active || _finished) return;
+            if (!Active || _finished || _restarting) return;
             if (photographer) photographer.HearCandle(c);
             if (!_candleOnce) { _candleOnce = true; Hint("a2_first_candle", thoughtFirstCandle); }
             if (Candelabra.All.Where(x => x && x.HasFlame).All(x => !x.IsLit))
@@ -327,6 +333,15 @@ namespace Jam.Gameplay
             try
             {
                 Lock(true);
+                if (photographer)
+                {
+                    if (photographer.TryGetComponent<PhotographerFinalScare>(out var scare))
+                    {
+                        scare.enabled = false;
+                        Destroy(scare);
+                    }
+                    photographer.Stop();
+                }
                 JamAudio.Play("flash");
                 if (whiteFlash) { whiteFlash.DOKill(); whiteFlash.alpha = 1f; }
                 if (meter) meter.Clear();
@@ -336,7 +351,8 @@ namespace Jam.Gameplay
                 player.Teleport(_startPos, _startRot);
                 foreach (var c in Candelabra.All.ToList()) c.Relight();
                 Poltergeist.ResetAll(); // упавшее — снова на местах
-                if (photographer) { photographer.Stop(); photographer.Begin(); }
+                if (photographer) photographer.Begin();
+                if (_fearUi) _fearUi.ResetForRestart();
 
                 if (whiteFlash) await Fade(whiteFlash, 0f, 0.8f, ct);
                 Hint("a2_restart", thoughtRestart);

@@ -103,6 +103,15 @@ namespace Jam.Gameplay
             _fillImg.color = Color.Lerp(new Color(0.85f, 0.82f, 0.75f, 0.9f), new Color(0.75f, 0.12f, 0.08f, 1f), _shown * _shown);
         }
 
+        public void ResetForRestart()
+        {
+            _shown = 0f;
+            var cg = GetComponent<CanvasGroup>();
+            if (!cg) return;
+            cg.DOKill();
+            cg.alpha = 1f;
+        }
+
         public void Hide()
         {
             var cg = GetComponent<CanvasGroup>();

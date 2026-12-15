@@ -216,6 +216,7 @@ namespace Jam.Gameplay
 
         public void Stop()
         {
+            if (Current == State.Petrified && visual) visual.transform.DOKill(true);
             CancelFlash();
             if (_agent.enabled && _agent.isOnNavMesh) _agent.ResetPath();
             _agent.enabled = false;
