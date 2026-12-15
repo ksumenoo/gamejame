@@ -28,7 +28,11 @@ namespace Jam
 #endif
         }
 
-        static void BeginSession() => session = new Dictionary<string, object>();
+        static void BeginSession()
+        {
+            session = new Dictionary<string, object>();
+            GameLanguage.SetExhibitionLanguage();
+        }
 
         static T Read<T>(string key, T fallback) =>
             session.TryGetValue(key, out var value) && value is T typed ? typed : fallback;

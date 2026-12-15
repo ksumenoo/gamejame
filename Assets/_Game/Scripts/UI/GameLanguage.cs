@@ -29,6 +29,13 @@ namespace Jam
             }
         }
 
+        internal static void SetExhibitionLanguage()
+        {
+            GamePrefs.SetInt(Preference, 0);
+            ResetLanguage();
+            GameControls.ClearLabels();
+        }
+
         public static void Toggle()
         {
             english = !English;
