@@ -4,7 +4,6 @@ using System.IO.Compression;
 using System.Linq;
 using System.Text;
 using UnityEditor;
-using UnityEditor.Analytics;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
@@ -74,8 +73,7 @@ namespace Jam.EditorTools
             bool ok = report.summary.result == BuildResult.Succeeded;
             if (ok)
             {
-                // отладочные символы в архив не кладём
-                foreach (var junk in Directory.GetDirectories(dir, "*DoNotShip*")) Directory.Delete(junk, true);
+                // Keep Unity's build backups locally, but never ship them in the public archive.
                 long total = 0;
                 sb.AppendLine("\nФайлы:");
                 foreach (var f in Directory.GetFiles(dir, "*", SearchOption.AllDirectories).OrderByDescending(f => new FileInfo(f).Length).Take(15))
@@ -96,7 +94,16 @@ namespace Jam.EditorTools
                     File.WriteAllText(Path.Combine(dir, "Start_KamaDev_Classic.cmd"), start + " -classic-darkroom\r\n", Encoding.ASCII);
                 }
                 string zip = exhibition ? $"{outputRoot}/Vyderzhka_KamaDev.zip" : $"{outputRoot}/Vyderzhka_{label}.zip";
-                ZipFile.CreateFromDirectory(dir, zip, System.IO.Compression.CompressionLevel.Optimal, false);
+                using (var archive = ZipFile.Open(zip, ZipArchiveMode.Create))
+                {
+                    foreach (string file in Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories))
+                    {
+                        string entry = file.Substring(dir.Length + 1).Replace('\\', '/');
+                        if (entry.IndexOf("DoNotShip", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                            entry.IndexOf("DontShip", StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                        archive.CreateEntryFromFile(file, entry, System.IO.Compression.CompressionLevel.Optimal);
+                    }
+                }
                 sb.AppendLine($"\nАрхив для заливки: {Path.GetFullPath(zip)} ({new FileInfo(zip).Length / 1048576.0:F1} МБ)");
             }
             else
@@ -122,7 +129,6 @@ namespace Jam.EditorTools
             var screen = PlayerSettings.fullScreenMode;
             bool resize = PlayerSettings.resizableWindow;
             bool visibleInBackground = PlayerSettings.visibleInBackground;
-            bool analyticsStartup = AnalyticsSettings.initializeOnStartup;
             try
             {
                 PlayerSettings.productName = ProductName;
@@ -139,7 +145,6 @@ namespace Jam.EditorTools
                     PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
                     PlayerSettings.resizableWindow = true;
                     PlayerSettings.visibleInBackground = false;
-                    if (!AnalyticsSettings.enabled) AnalyticsSettings.initializeOnStartup = false;
                 }
                 return BuildPipeline.BuildPlayer(options);
             }
@@ -154,7 +159,6 @@ namespace Jam.EditorTools
                 PlayerSettings.fullScreenMode = screen;
                 PlayerSettings.resizableWindow = resize;
                 PlayerSettings.visibleInBackground = visibleInBackground;
-                AnalyticsSettings.initializeOnStartup = analyticsStartup;
             }
         }
     }
