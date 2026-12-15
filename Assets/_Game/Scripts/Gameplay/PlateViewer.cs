@@ -122,10 +122,10 @@ namespace Jam.Gameplay
                     // пластина должна читаться: почти без зерна и царапин, мягкий контраст, светлее, красный — только акцентом
                     _mat.SetFloat(GrainId, clean ? 0.02f : 0.03f);
                     _mat.SetFloat(RedKeepId, clean ? 0f : 0.35f);
-                    _mat.SetFloat(ContrastId, clean ? 1.15f : 1.0f);
+                    _mat.SetFloat(ContrastId, clean ? 1.15f : 0.89f);
                     _mat.SetFloat(OverlayId, clean ? 0.25f : 0.15f);
                     if (_mat.HasProperty(VignetteId)) _mat.SetFloat(VignetteId, 0.3f);
-                    if (!clean && brightness < 0f) _mat.SetFloat(BrightnessId, 1.45f);
+                    if (!clean && brightness < 0f) _mat.SetFloat(BrightnessId, 1.02f);
                 }
 
                 await WaitTween(group.DOFade(1f, 0.25f).SetLink(gameObject), ct);

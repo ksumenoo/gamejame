@@ -27,6 +27,9 @@ namespace Jam.Gameplay
             var wasLocked = player.InputLocked;
             var wasBusy = interactor.Locked;
             var prop = room.hand.handModel;
+            var wick = camera.Find("CandleLight");
+            var candle = wick ? wick.GetComponent<Light>() : null;
+            bool candleEnabled = candle && candle.enabled;
             bool propVisible = prop && prop.gameObject.activeSelf;
             GameObject print = null;
             Material paper = null;
@@ -34,14 +37,23 @@ namespace Jam.Gameplay
             {
                 player.InputLocked = interactor.Locked = true;
                 if (propVisible) prop.gameObject.SetActive(false);
+                if (candleEnabled) candle.enabled = false;
                 print = GameObject.CreatePrimitive(PrimitiveType.Quad);
                 print.name = "DevelopingPrint";
                 print.GetComponent<Collider>().enabled = false;
                 print.transform.localScale = new Vector3(bounds.size.x * 0.82f, bounds.size.z * 0.82f, 1f);
                 var surface = print.GetComponent<Renderer>();
                 surface.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                paper = new Material(room.hungPlateMaterial);
-                paper.SetTexture("_BaseMap", photo);
+                paper = new Material(room.viewer.plateMaterial);
+                paper.SetTexture("_MainTex", photo);
+                paper.SetFloat("_Flip", 0f);
+                paper.SetFloat("_Contrast", 0.92f);
+                paper.SetFloat("_Brightness", 1.04f);
+                paper.SetFloat("_OverlayStrength", 0.1f);
+                paper.SetFloat("_Grain", 0.026f);
+                paper.SetFloat("_Vignette", 0.16f);
+                paper.SetFloat("_RedKeep", 0.22f);
+                paper.SetColor("_DarkTone", new Color(0.27f, 0.115f, 0.075f));
                 surface.sharedMaterial = paper;
                 if (!canSkip && PlateCounterUI.Instance && GameSettings.ShowText && GameSettings.ShowHints)
                     PlateCounterUI.Instance.ShowHint(GameLanguage.English
@@ -77,8 +89,7 @@ namespace Jam.Gameplay
                     float drop = Mathf.SmoothStep(0.09f, 0f, elapsed / 0.9f);
                     print.transform.SetPositionAndRotation(tray.transform.position + rock *
                         (center - tray.transform.position + Vector3.up * (bounds.extents.y + 0.002f + drop)), rock * flat);
-                    float light = Mathf.SmoothStep(0.015f, 1f, progress);
-                    paper.SetColor("_BaseColor", new Color(1.3f, 0.95f, 0.78f) * light);
+                    paper.SetFloat("_Develop", Mathf.Sqrt(progress));
                     await UniTask.NextFrame(ct);
                 }
             }
@@ -89,6 +100,7 @@ namespace Jam.Gameplay
                 if (player) player.InputLocked = wasLocked;
                 if (interactor) interactor.Locked = wasBusy;
                 if (prop && propVisible) prop.gameObject.SetActive(true);
+                if (candleEnabled && candle) candle.enabled = true;
                 if (print) Object.Destroy(print);
                 if (paper) Object.Destroy(paper);
             }

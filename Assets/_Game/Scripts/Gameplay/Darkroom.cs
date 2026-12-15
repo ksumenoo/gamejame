@@ -176,7 +176,7 @@ namespace Jam.Gameplay
                 // Keep the entire batch in the inventory until the interactive part succeeds.
                 Plate preview = inventory.Plates.FirstOrDefault(p => story && story.scenes.Any(s =>
                     s && s.Current == PastScene.State.Visible && p.Scenes.Contains(s.index))) ?? inventory.Plates.Last();
-                if (_tray && player && interactor && hand && hand.eyes && hungPlateMaterial && preview.Image)
+                if (_tray && player && interactor && hand && hand.eyes && viewer && viewer.plateMaterial && preview.Image)
                     await TrayDevelopment.Play(this, _tray, preview.Image, story && story.DevelopedCount > 0, ct);
                 else
                     await UniTask.Delay(TimeSpan.FromSeconds(developSeconds), cancellationToken: ct);

@@ -294,12 +294,18 @@ namespace Jam.EditorTools
             Calm();
             yield return Sec(0.3f);
             room.Interact(inter);
+            if (s.index == 0 && GameObject.Find("DevelopingPrint"))
+            {
+                yield return Sec(6f);
+                if (room.Busy) yield return CapturePrint("09_tray");
+            }
             yield return Wait(() => s.Current == PastScene.State.Developed, 27f, $"сцена {s.index}: проявлена");
             yield return Sec(1.5f);
             var viewer = Find<PlateViewer>();
             if (viewer && viewer.IsOpen)
             {
                 if (s.index >= 5) yield return CapturePrint($"08_s{s.index}_viewer");
+                else if (s.index == 1) yield return CapturePrint("09_story_print");
                 viewer.ForceClose();
             }
         }
