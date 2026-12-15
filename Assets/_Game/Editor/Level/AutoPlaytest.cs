@@ -201,6 +201,14 @@ namespace Jam.EditorTools
             Note("снимок " + name);
         }
 
+        // CaptureScreenshot runs at frame end. Keep the viewer open until the PNG is written.
+        static object CapturePrint(string name)
+        {
+            Shot(name);
+            string file = Path.Combine(_outDir, name + ".png");
+            return Wait(() => File.Exists(file) && new FileInfo(file).Length > 0, 6f, $"сохранён отпечаток {name}");
+        }
+
         // ---------------- помощники ----------------
 
         static T Find<T>() where T : UnityEngine.Object => UnityEngine.Object.FindAnyObjectByType<T>(FindObjectsInactive.Include);
@@ -220,7 +228,9 @@ namespace Jam.EditorTools
         static Vector3 Floor(Vector3 p)
         {
             foreach (var h in Physics.RaycastAll(p + Vector3.up * 0.5f, Vector3.down, 6f, ~0, QueryTriggerInteraction.Ignore).OrderBy(h => h.distance))
-                if (h.normal.y > 0.7f) return h.point;
+                if (h.normal.y > 0.7f && !h.collider.GetComponentInParent<FirstPersonController>() &&
+                    !h.collider.GetComponentInParent<MargaretAI>() && !h.collider.GetComponentInParent<PortableCamera>())
+                    return h.point;
             return new Vector3(p.x, 0f, p.z);
         }
 
@@ -287,7 +297,11 @@ namespace Jam.EditorTools
             yield return Wait(() => s.Current == PastScene.State.Developed, 10f, $"сцена {s.index}: проявлена");
             yield return Sec(1.5f);
             var viewer = Find<PlateViewer>();
-            if (viewer && viewer.IsOpen) viewer.ForceClose();
+            if (viewer && viewer.IsOpen)
+            {
+                if (s.index >= 5) yield return CapturePrint($"08_s{s.index}_viewer");
+                viewer.ForceClose();
+            }
         }
 
         static IEnumerator RunSave()
@@ -612,7 +626,7 @@ namespace Jam.EditorTools
             room.Interact(inter);
             yield return Wait(() => zero && zero.Current == PastScene.State.Developed, 10f, "нулевая сцена проявлена");
             yield return Sec(1.8f);
-            Shot("05b_zero_developed_viewer");
+            yield return CapturePrint("05b_zero_developed_viewer");
             Check("учебная проявка без пугающего акцента", viewer && viewer.IsOpen && stings == 0 && firstStorySounds == 0);
             CloseViewer();
             for (int i = 1; i <= 4; i++)
@@ -641,6 +655,7 @@ namespace Jam.EditorTools
                 Note($"сцена {i}: переключателей {s.switches.Count}, условия {(s.ConditionsMet ? "выполнены" : "НЕ выполнены")}");
                 Vector3 fwd = s.viewPoint.forward; fwd.y = 0f; fwd.Normalize();
                 Vector3 floor = Floor(s.viewPoint.position);
+                Check($"кадр {i}: опора штатива на полу", Mathf.Abs(floor.y) < 0.35f);
                 portable.PlaceAt(floor, fwd);
                 Teleport(fpc, floor - fwd * 0.8f, fwd);
                 Calm();
@@ -660,7 +675,7 @@ namespace Jam.EditorTools
                 room.Interact(inter);
                 yield return Wait(() => s.Current == PastScene.State.Developed, 10f, $"сцена {i} проявлена");
                 yield return Sec(1.8f);
-                Shot($"06_s{i}_viewer");
+                yield return CapturePrint($"06_s{i}_viewer");
                 Check($"кадр {i}: один скрип только на первой сюжетной проявке", firstStorySounds == 1 && stings == i - 1);
                 CloseViewer();
                 yield return Sec(0.5f);
