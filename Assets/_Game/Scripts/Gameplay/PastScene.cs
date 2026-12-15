@@ -36,6 +36,8 @@ namespace Jam.Gameplay
         [Header("Условия")]
         [Tooltip("Что должно быть включено в комнате, чтобы прошлое проступило.")]
         public List<SceneSwitch> switches = new();
+        [Tooltip("Эта дверь должна быть открыта от начала до конца выдержки.")]
+        public Door requiredOpenDoor;
         [Tooltip("На пластине должна быть резкой Маргарет (сцена в коридоре).")]
         public bool requireMargaretSharp;
         public ExposureSubject margaret;
@@ -115,6 +117,7 @@ namespace Jam.Gameplay
 
         internal bool MatchesView(Plate plate)
         {
+            if (requiredOpenDoor && !requiredOpenDoor.OpenThroughout(plate.TakenAt)) return false;
             if (viewPoint)
             {
                 Vector2 a = new(plate.Position.x, plate.Position.z);

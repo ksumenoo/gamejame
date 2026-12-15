@@ -27,6 +27,9 @@ namespace Jam.Gameplay
         public AudioClip slamClip;
 
         [ShowNativeProperty] public bool IsOpen { get; private set; }
+        float _fullyOpenedAt;
+        public bool OpenThroughout(float exposureStart) =>
+            IsOpen && !_moving && _fullyOpenedAt <= exposureStart;
 
         /// <summary>Любая дверь: "door_open", "door_close" или "door_slam" — для звука.</summary>
         public static event System.Action<Door, string> AnyDoor;
@@ -115,7 +118,11 @@ namespace Jam.Gameplay
             transform.DOKill();
             var target = open ? OpenRotation(sign) : _closed;
             transform.DORotateQuaternion(target, openTime).SetEase(Ease.InOutSine).SetLink(gameObject)
-                     .OnComplete(() => _moving = false);
+                     .OnComplete(() =>
+                     {
+                         _moving = false;
+                         if (open) _fullyOpenedAt = Time.time;
+                     });
             Play(open ? openClip : closeClip);
             AnyDoor?.Invoke(this, open ? "door_open" : "door_close");
         }

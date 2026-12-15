@@ -23057,6 +23057,7 @@ MonoBehaviour:
   matchRadius: 1.2
   matchAngle: 35
   switches: []
+  requiredOpenDoor: {fileID: 1846575913}
   requireMargaretSharp: 0
   margaret: {fileID: 0}
   posePoint: {fileID: 0}

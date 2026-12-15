@@ -672,10 +672,32 @@ namespace Jam.EditorTools
                 Teleport(fpc, floor - fwd * 0.8f, fwd);
                 Calm();
                 yield return Sec(0.5f);
+                if (i == 3)
+                {
+                    var door = s.requiredOpenDoor;
+                    Check("кадр 3: привязана дверь комнаты", door && door.name == "DOOR_04");
+                    if (!door) yield break;
+                    door.SetOpen(false);
+                    yield return Sec(door.openTime + 0.2f);
+                    station.Interact(inter);
+                    yield return Wait(() => station.Current == CameraStation.State.PlateReady, 45f, "кадр 3: закрытая дверь снята");
+                    var blocked = station.TakePlate();
+                    Check("кадр 3: закрытая дверь не засчитана", blocked != null && blocked.Scenes.Count == 0 && !blocked.AlreadyDeveloped);
+                    door.Interact(inter);
+                    yield return Sec(door.openTime + 0.2f);
+                    Check("кадр 3: открытие после съёмки не исправляет пластину",
+                        blocked != null && !s.Matches(blocked) && !story.TryDevelop(blocked) && s.Current == PastScene.State.Visible);
+                    blocked?.Release();
+                }
                 station.Interact(inter);
                 float t0 = Time.time;
                 yield return Wait(() => station.Current == CameraStation.State.PlateReady, 45f, $"сцена {i}: выдержка дошла до конца");
                 Note($"сцена {i}: выдержка {Time.time - t0:F1} с, темно: {station.InDark}");
+                if (i == 3)
+                {
+                    s.requiredOpenDoor.SetOpen(false);
+                    yield return Sec(s.requiredOpenDoor.openTime + 0.2f);
+                }
                 station.Interact(inter);
                 portable.TryPickUp();
                 Check($"сцена {i}: пластина в сумке", inv.Count >= 1);

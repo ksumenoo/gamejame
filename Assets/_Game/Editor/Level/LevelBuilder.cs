@@ -240,6 +240,10 @@ namespace Jam.EditorTools
             CreateCandelabras(markers, house, root.transform, matDark);
             CreateSeanceCandles(markers, house, root.transform, matDark);
             SetupDoors(house);
+            var throughDoor = pastScenes.FirstOrDefault(ps => ps.index == 3);
+            if (throughDoor)
+                throughDoor.requiredOpenDoor = house.GetComponentsInChildren<Door>(true)
+                    .Single(d => d.name == "DOOR_04");
             HideDupliCopies(house);
             PlaceProps(house, matProp);
             CreateEmberGlows(house);
