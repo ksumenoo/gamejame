@@ -298,6 +298,61 @@ namespace Jam.EditorTools
 
         public static void StartSupplyChecks() => StartMuted(CheckSupplies());
 
+        public static void StartGraphicsChecks() => StartMuted(CheckGraphics());
+
+        static IEnumerator CheckGraphics()
+        {
+            var prefs = typeof(SaveGame).Assembly.GetType("Jam.GamePrefs");
+            Require((bool)prefs.GetProperty("Exhibition", Hidden).GetValue(null), "Visitor profile required");
+            var art = GameObject.Find("Art").GetComponent<UnityEngine.UI.RawImage>();
+            var original = art.texture;
+            var settings = Object.FindObjectsByType<UnityEngine.UI.Button>().First(b =>
+                b.GetComponent<UnityEngine.UI.Text>() is { } text && text.text == GameLanguage.Get("Настройки"));
+            settings.onClick.Invoke();
+            var slider = Object.FindObjectsByType<UnityEngine.UI.Slider>().First(s =>
+                s.transform.parent.name.StartsWith("Row_" + GameLanguage.Get("Яркость")));
+            var smoothing = Object.FindObjectsByType<UnityEngine.UI.Button>().First(b => b.name == "Smoothing");
+            foreach (bool smooth in new[] { false, true })
+            {
+                slider.value = smooth ? slider.minValue : slider.maxValue;
+                if (GameSettings.Smooth != smooth) smoothing.onClick.Invoke();
+                Require(art.texture == original && original && art.material.shader.name == "Jam/LowResOutput" &&
+                    Mathf.Approximately(Shader.GetGlobalFloat("_JamBrightness"), smooth ? 0.6f : 1.8f) &&
+                    Mathf.Approximately(art.material.GetFloat("_Dither"), smooth ? 0f : 0.35f), "Preview mismatch");
+            }
+            Debug.Log("[Graphics] Original 2D art, brightness range and menu dithering passed");
+            for (int pass = 0; pass < 2; pass++)
+            {
+                GameSession.StartGame();
+                while (!StoryDirector.Instance) yield return null;
+                int frame = Time.frameCount;
+                while (Time.frameCount < frame + 5) yield return null;
+                var level = Object.FindAnyObjectByType<LevelSettings>();
+                var material = (Material)typeof(LevelSettings).GetField("_mat", InstanceHidden).GetValue(level);
+                var target = level.mainCamera.targetTexture;
+                Require(target && target.IsCreated() && level.vertexSnap && level.dither > 0f &&
+                    GameSettings.Smooth == (pass == 0) &&
+                    Mathf.Approximately(Shader.GetGlobalFloat("_JamBrightness"), pass == 0 ? 0.6f : 1.8f),
+                    "Graphics settings lost on load");
+                foreach (bool smooth in new[] { GameSettings.Smooth, true, false })
+                {
+                    GameSettings.SetSmooth(smooth);
+                    var snap = Shader.GetGlobalVector("_PS1SnapRes");
+                    Require((Vector2)snap == (smooth ? Vector2.zero : level.snapResolution) &&
+                        Mathf.Approximately(material.GetFloat("_Dither"), smooth ? 0f : level.dither) &&
+                        material.GetFloat("_Levels") == level.colorLevels && level.mainCamera.targetTexture == target,
+                        "Smoothing changed the render target or lost scene parameters");
+                }
+                GameSettings.SetBrightness(1.8f);
+                Debug.Log("[Graphics] Game pass " + pass + " restored " + level.snapResolution + " and " + level.dither);
+                if (pass == 0) GameSession.ReturnToMenu();
+                else ConfirmReset();
+                while (SceneManager.GetActiveScene().name != GameSession.MenuScene) yield return null;
+                Require(!target && Shader.GetGlobalVector("_PS1SnapRes") == Vector4.zero, "Stale camera or vertex snap");
+            }
+            Debug.Log("[Graphics] PASS after reload and reset");
+        }
+
         static IEnumerator CheckSupplies()
         {
             var prefs = typeof(SaveGame).Assembly.GetType("Jam.GamePrefs");

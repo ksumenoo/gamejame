@@ -61,7 +61,8 @@ Shader "Jam/LowResOutput"
             {
                 float3 c = tex2D(_MainTex, i.uv).rgb * (_JamBrightness > 0 ? _JamBrightness : 1.0);
                 // дизеринг по пикселям low-res кадра, а не экрана
-                int2 px = int2(floor(i.uv * _MainTex_TexelSize.zw)) % 4;
+                // Repeat the 4x4 Bayer tile without signed integer division per pixel.
+                int2 px = int2(frac(i.uv * _MainTex_TexelSize.zw * 0.25) * 4.0);
                 float t = (bayer[px.y * 4 + px.x] + 0.5) / 16.0 - 0.5;
                 float levels = max(_Levels, 2) - 1;
                 c = floor(saturate(c + t * _Dither / levels) * levels + 0.5) / levels;

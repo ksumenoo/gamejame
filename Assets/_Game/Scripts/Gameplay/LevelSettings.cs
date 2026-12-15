@@ -40,8 +40,8 @@ namespace Jam.Gameplay
 
         void Awake()
         {
-            ApplySnap();
             if (lowRes) SetupLowRes();
+            ApplySnap();
         }
 
         void OnValidate()
@@ -55,7 +55,9 @@ namespace Jam.Gameplay
             Shader.SetGlobalVector(SnapId, vertexSnap && !smooth
                 ? new Vector4(snapResolution.x, snapResolution.y, 0f, 0f)
                 : Vector4.zero);
-            if (_mat) _mat.SetFloat(DitherId, smooth ? 0f : dither);
+            if (!_mat) return;
+            _mat.SetFloat(LevelsId, colorLevels);
+            _mat.SetFloat(DitherId, smooth ? 0f : dither);
         }
 
         void SetupLowRes()
@@ -109,11 +111,6 @@ namespace Jam.Gameplay
         {
             if (!lowRes || !mainCamera) return;
             if (Screen.width != _lastW || Screen.height != _lastH) Rebuild();
-            if (_mat)
-            {
-                _mat.SetFloat(LevelsId, colorLevels);
-                _mat.SetFloat(DitherId, GameSettings.Smooth ? 0f : dither);
-            }
         }
 
         void Rebuild()
@@ -146,7 +143,11 @@ namespace Jam.Gameplay
             lowRes = !lowRes;
             mainCamera.targetTexture = lowRes ? _rt : null;
             if (_view) _view.enabled = lowRes;
-            if (lowRes && !_rt) SetupLowRes();
+            if (lowRes && !_rt)
+            {
+                SetupLowRes();
+                ApplySnap();
+            }
         }
 
         void OnDestroy()
