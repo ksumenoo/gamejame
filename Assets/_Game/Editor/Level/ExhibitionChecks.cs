@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Linq;
 using System.Reflection;
 using Jam.Gameplay;
 using UnityEditor;
@@ -22,13 +23,13 @@ namespace Jam.EditorTools
             if (!ok) throw new InvalidOperationException(step);
         }
 
-        public static void StartChecks()
+        public static void StartChecks(bool finale = false)
         {
             if (run != null || !Application.isPlaying || !EditorUtility.audioMasterMute ||
                 SceneManager.GetActiveScene().name != GameSession.MenuScene) return;
             background = Application.runInBackground;
             Application.runInBackground = true;
-            run = Check();
+            run = finale ? CheckFinale() : Check();
             timeout = EditorApplication.timeSinceStartup + 150;
             EditorApplication.update += Tick;
         }
@@ -47,6 +48,62 @@ namespace Jam.EditorTools
             run = null;
             Application.runInBackground = background;
             EditorApplication.isPlaying = false;
+        }
+
+        static IEnumerator CheckFinale()
+        {
+            var prefs = typeof(SaveGame).Assembly.GetType("Jam.GamePrefs");
+            Require((bool)prefs.GetProperty("Exhibition", Hidden).GetValue(null), "Visitor profile required");
+            var key = (string)typeof(SaveGame).GetProperty("KeyData", Hidden).GetValue(null);
+            var original = PlayerPrefs.GetString(key, null);
+            prefs.GetMethod("SetString", Hidden).Invoke(null, new object[] { key,
+                "{\"developed\":[0,1,2,3,4,5,6],\"act2\":false,\"flash\":1}" });
+            GameSession.ContinueGame();
+            while (!Act2Director.Instance || !Act2Director.Instance.Active) yield return null;
+            var act = Act2Director.Instance;
+            var p = act.photographer;
+            Require(StoryDirector.Instance.DevelopedStoryShots == 6 && p && act.player &&
+                !act.player.InputLocked && act.player.StrafeInvert == -1f && Door.GhostMode &&
+                Candelabra.GhostMode && !Object.FindAnyObjectByType<Jam.Player.MagnesiumFlash>().enabled,
+                "Act 2 controls or handover");
+            Debug.Log("[Finale] Six shots restored, ceiling controls active");
+            p.Freeze();
+            Require(p.GetComponent<PhotographerFinalScare>(), "No scare interaction");
+            act.FlashHit(1f);
+            float until = Time.time + 3f;
+            while (Time.time < until) yield return null;
+            Require(!p.GetComponent<PhotographerFinalScare>() && !act.player.InputLocked &&
+                !act.interactor.Locked && act.Exposure01 < 0.1f && p.Current != LivingPhotographer.State.Petrified &&
+                Object.FindAnyObjectByType<FearMeterUI>().GetComponent<CanvasGroup>().alpha > 0.95f,
+                "Stale scare, meter or lock after exposure");
+            Debug.Log("[Finale] Restart after full exposure passed");
+            var candles = Candelabra.All.Where(c => c && c.HasFlame && c.IsLit).ToArray();
+            Require(candles.Length > 0, "Missing candles");
+            foreach (var candle in candles) candle.Extinguish();
+            Debug.Log("[Finale] Candles out: " + candles.Length + ", photographer: " + p.Current);
+            DroppedPlate plate;
+            while (!(plate = Object.FindAnyObjectByType<DroppedPlate>())) yield return null;
+            Require(p.Current == LivingPhotographer.State.Gone && plate.CanInteract(act.interactor), "Plate locked");
+            int finished = 0;
+            act.Finished += () => finished++;
+            plate.Interact(act.interactor);
+            plate.Interact(act.interactor);
+            while (!act.viewer.IsOpen) yield return null;
+            Require(act.viewer.image.texture && act.player.InputLocked, "Missing finale photograph");
+            Debug.Log("[Finale] Dropped plate opens the final photograph");
+            while (finished == 0) yield return null;
+            while (act.credits.group.alpha < 0.99f) yield return null;
+            Require(!string.IsNullOrWhiteSpace(act.credits.text.text), "Empty credits");
+            Debug.Log("[Finale] Credits visible");
+            act.credits.scrollSpeed *= 20f;
+            while (SceneManager.GetActiveScene().name != GameSession.MenuScene) yield return null;
+            int frame = Time.frameCount;
+            while (Time.frameCount < frame + 5) yield return null;
+            Require(finished == 1 && !Door.GhostMode && !Candelabra.GhostMode &&
+                !Act2Director.Instance && !AudioListener.pause && Time.timeScale == 1f &&
+                Cursor.lockState != CursorLockMode.Locked && PlayerPrefs.GetString(key, null) == original,
+                "State leaked to menu");
+            Debug.Log("[Finale] PASS: menu restored and personal slot untouched");
         }
 
         static IEnumerator Check()
