@@ -56,6 +56,7 @@ namespace Jam.Gameplay
         {
             if (!_ghost) return;
             bool still = !_ghostBody || _ghostBody.CurrentSpeed < 0.3f;
+            if (GhostMode && !still) _ghost.ReportMovement(this);
             if (!GhostMode || !_ghost.UseHeld || !still || !ReferenceEquals(_ghost.Current, this)) { _ghost = null; return; }
             _ghostHold += Time.deltaTime;
             HoldBar.Report(_ghostHold / ghostHoldSeconds);

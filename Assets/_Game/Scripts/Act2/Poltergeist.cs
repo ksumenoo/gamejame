@@ -164,6 +164,7 @@ namespace Jam.Gameplay
         {
             if (!_holder) return;
             bool still = !_body || _body.CurrentSpeed < 0.3f;
+            if (!Done && !still) _holder.ReportMovement(this);
             if (Done || !_holder.UseHeld || !still || !ReferenceEquals(_holder.Current, this))
             {
                 _holder = null;

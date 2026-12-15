@@ -254,3 +254,5 @@ UX/UI-дизайнер — Narumitsu	UX/UI Designer — Narumitsu
 Спасибо за игру	Thank you for playing
 E	%Use%	%Use%
 F   ·   E	%Tripod%   ·   %Use%	%Tripod%   ·   %Use%
+
+Остановитесь и снова удерживайте E	Stand still and hold %Use% again	Остановитесь и снова удерживайте %Use%

@@ -100,6 +100,7 @@ namespace Jam.EditorTools
                     Require(final && final.whiteFlash, "Missing scare after restart");
                     InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.E));
                     while (!act.interactor.UseHeld) yield return null;
+                    CheckMovementHint(act);
                     final.Interact(act.interactor);
                     while (final.whiteFlash.alpha < 0.15f) yield return null;
                     InputSystem.QueueStateEvent(keyboard, new KeyboardState());
@@ -154,6 +155,41 @@ namespace Jam.EditorTools
         }
 
         const BindingFlags InstanceHidden = BindingFlags.Instance | BindingFlags.NonPublic;
+
+        static void CheckMovementHint(Act2Director act)
+        {
+            var prompt = Object.FindAnyObjectByType<Jam.Interaction.InteractionPromptUI>();
+            var door = Object.FindObjectsByType<Door>().First(d => d.CanInteract(act.interactor));
+            var focus = typeof(Jam.Interaction.Interactor).GetProperty("Current");
+            var speed = typeof(Jam.Player.FirstPersonController).GetProperty("CurrentSpeed");
+            var original = act.interactor.Current;
+            float previous = act.player.CurrentSpeed;
+            var update = prompt.GetType().GetMethod("Update", InstanceHidden);
+            try
+            {
+                focus.SetValue(act.interactor, door);
+                speed.SetValue(act.player, 1f);
+                door.Interact(act.interactor);
+                typeof(Door).GetMethod("Update", InstanceHidden).Invoke(door, null);
+                update.Invoke(prompt, null);
+                Require(door.CanInteract(act.interactor) && prompt.label.enabled &&
+                    prompt.label.text == "Остановитесь и снова удерживайте " + GameControls.Label(Command.Use), "Movement hint RU");
+                GameLanguage.Toggle();
+                update.Invoke(prompt, null);
+                Require(prompt.label.text == "Stand still and hold " + GameControls.Label(Command.Use) + " again", "Movement hint EN");
+                GameSettings.SetShowHints(false);
+                update.Invoke(prompt, null);
+                Require(!prompt.label.enabled, "Movement hint still visible");
+                Debug.Log("[Finale] Interrupted hold hint passed in Russian, English and hints off");
+            }
+            finally
+            {
+                if (GameLanguage.English) GameLanguage.Toggle();
+                GameSettings.SetShowHints(true);
+                focus.SetValue(act.interactor, original);
+                speed.SetValue(act.player, previous);
+            }
+        }
 
         static void ConfirmReset()
         {

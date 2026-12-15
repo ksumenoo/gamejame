@@ -158,8 +158,9 @@ namespace Jam.Gameplay
         {
             if (!GhostMode || !IsLit || !HasFlame) { _holder = null; _hold = 0f; return; }
 
-            bool holding = _holder && _holder.UseHeld && ReferenceEquals(_holder.Current, this)
-                           && (!_holderBody || _holderBody.CurrentSpeed < 0.3f);
+            bool holderStill = !_holderBody || _holderBody.CurrentSpeed < 0.3f;
+            if (_holder && !holderStill) _holder.ReportMovement(this);
+            bool holding = _holder && _holder.UseHeld && ReferenceEquals(_holder.Current, this) && holderStill;
             if (_holder && !holding) _holder = null;
 
             if (!s_player) s_player = FindAnyObjectByType<FirstPersonController>();

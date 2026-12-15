@@ -20,6 +20,8 @@ namespace Jam.Interaction
 
             string text = show ? (current.CanInteract(interactor) ? keyHint.Replace("E", GameControls.Label(Command.Use)) : "") + current.Prompt : "";
             Color color = show && current.CanInteract(interactor) ? activeColor : disabledColor;
+            if (show && interactor.ShowStopHint)
+                text = GameLanguage.Get("Остановитесь и снова удерживайте E");
 
             if (label)
             {

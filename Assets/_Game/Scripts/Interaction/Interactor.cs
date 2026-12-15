@@ -29,6 +29,13 @@ namespace Jam.Interaction
         public bool Locked { get; set; }
         /// <summary>E зажата прямо сейчас (для действий «держать E»).</summary>
         public bool UseHeld => GameControls.Held(Command.Use);
+        float _stopHintUntil;
+        internal bool ShowStopHint => Time.time < _stopHintUntil;
+
+        internal void ReportMovement(IInteractable target)
+        {
+            if (ReferenceEquals(Current, target) && UseHeld) _stopHintUntil = Time.time + 1.8f;
+        }
 
         public event Action<IInteractable> FocusChanged;
         public event Action<IInteractable> Interacted;
@@ -57,11 +64,13 @@ namespace Jam.Interaction
             if (!ReferenceEquals(found, Current))
             {
                 Current = found;
+                _stopHintUntil = 0f;
                 FocusChanged?.Invoke(Current);
             }
 
             if (Current != null && GameControls.Pressed(Command.Use) && Current.CanInteract(this))
             {
+                _stopHintUntil = 0f;
                 Current.Interact(this);
                 Interacted?.Invoke(Current);
             }
