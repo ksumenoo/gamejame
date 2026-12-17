@@ -393,12 +393,27 @@ namespace Jam.Gameplay
             fwd = fwd.sqrMagnitude > 1e-4f ? fwd.normalized : Vector3.forward;
             // встаёт сбоку кадра, а не по центру: в кадре она есть, но сцену прошлого не заслоняет
             Vector3 side = Vector3.Cross(Vector3.up, fwd) * (Random.value < 0.5f ? -1f : 1f);
-            Vector3 point = cam.transform.position + fwd * (lureDistance + 0.6f) + side * 1.0f;
-            // если на пути стена — встанет у неё
-            if (Physics.Linecast(cam.transform.position, point, out var hit, occluders, QueryTriggerInteraction.Ignore))
-                point = hit.point - (point - cam.transform.position).normalized * 0.3f;
-            Investigate(point);
-            _posingFor = cam;
+            // In a doorway a clipped ray can end directly in front of the lens.
+            // Check both sides on the actual walkable surface before choosing a pose.
+            var lens = cam.transform.position;
+            var path = new NavMeshPath();
+            for (int i = 0; i < 4; i++)
+            {
+                var depth = i < 2 ? lureDistance + 0.6f : -0.8f;
+                var point = lens + fwd * depth + side * (i % 2 == 0 ? 1f : -1f);
+                point.y = transform.position.y;
+                if (!NavMesh.SamplePosition(point, out var hit, 0.75f, _agent.areaMask)) continue;
+                var delta = hit.position - lens;
+                float ahead = Vector3.Dot(delta, fwd);
+                if (ahead > 0f && (ahead < 1.6f || Mathf.Abs(Vector3.Dot(delta, side)) < 0.8f)) continue;
+                if (ahead > 0f && Physics.Linecast(lens, hit.position + Vector3.up * 1.2f,
+                    occluders, QueryTriggerInteraction.Ignore)) continue;
+                if (!_agent.isOnNavMesh || !_agent.CalculatePath(hit.position, path) ||
+                    path.status != NavMeshPathStatus.PathComplete) continue;
+                Investigate(hit.position);
+                _posingFor = cam;
+                return;
+            }
         }
 
         ObscuraCamera _portraitFor;
