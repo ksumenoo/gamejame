@@ -34,6 +34,7 @@ namespace Jam.Gameplay
         MargaretAI _m;
         FirstPersonController _player;
         RawImage _vignette;
+        Texture2D _vignetteTexture;
         Renderer _twin;
         Material _twinMat;
         float _dread, _glimpse;
@@ -66,7 +67,8 @@ namespace Jam.Gameplay
 
         void OnDestroy()
         {
-            if (_vignette) Destroy(_vignette.canvas.gameObject);
+            if (_vignette && _vignette.canvas) Destroy(_vignette.canvas.gameObject);
+            if (_vignetteTexture) Destroy(_vignetteTexture);
             if (_twinMat) Destroy(_twinMat);
         }
 
@@ -84,7 +86,8 @@ namespace Jam.Gameplay
                 px[y * n + x] = new Color(0.55f, 0.65f, 0.8f, a);              // холодный синеватый край
             }
             tex.SetPixels(px);
-            tex.Apply();
+            tex.Apply(false, true);
+            _vignetteTexture = tex;
 
             var go = new GameObject("MargaretDread", typeof(Canvas));
             var canvas = go.GetComponent<Canvas>();
