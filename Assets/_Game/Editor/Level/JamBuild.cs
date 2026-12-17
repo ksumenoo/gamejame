@@ -35,11 +35,14 @@ namespace Jam.EditorTools
             if (Build(BuildTarget.StandaloneWindows64)) Build(BuildTarget.WebGL);
         }
 
-        static bool Build(BuildTarget target, bool exhibition = false)
+        [MenuItem("Tools/Jam/Debug/Build Windows route check")]
+        public static void BuildRouteCheck() => Build(BuildTarget.StandaloneWindows64, exhibition: true, routeCheck: true);
+
+        static bool Build(BuildTarget target, bool exhibition = false, bool routeCheck = false)
         {
             bool web = target == BuildTarget.WebGL;
             string label = web ? "WebGL" : "Windows";
-            string outputRoot = (exhibition ? "Builds/KamaDev/" : "Builds/PostJam/") + DateTime.Now.ToString("yyyyMMdd-HHmmss-fff");
+            string outputRoot = (routeCheck ? "Builds/KamaDev/Checks/Route-" : exhibition ? "Builds/KamaDev/" : "Builds/PostJam/") + DateTime.Now.ToString("yyyyMMdd-HHmmss-fff");
             string dir = outputRoot + "/" + label;
             string location = web ? dir : dir + "/Vyderzhka.exe";
             var group = BuildPipeline.GetBuildTargetGroup(target);
@@ -64,6 +67,7 @@ namespace Jam.EditorTools
                 locationPathName = location,
                 target = target,
                 targetGroup = group,
+                extraScriptingDefines = routeCheck ? new[] { "JAM_ROUTE_CHECK" } : Array.Empty<string>(),
                 options = BuildOptions.None,
             });
 
