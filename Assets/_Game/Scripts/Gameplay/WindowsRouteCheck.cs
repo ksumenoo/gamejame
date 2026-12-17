@@ -96,7 +96,8 @@ namespace Jam.Gameplay
             Application.targetFrameRate = 120;
             Step("boot " + SystemInfo.graphicsDeviceName + " " + Screen.width + "x" + Screen.height);
             yield return null;
-            for (pass = 1; pass <= 3; pass++)
+            int passes = Environment.GetCommandLineArgs().Contains("-singleRoute") ? 1 : 3;
+            for (pass = 1; pass <= passes; pass++)
             {
                 GamePrefs.ResetVisitor();
                 GameSettings.SetShowHints(pass != 1);
@@ -116,12 +117,27 @@ namespace Jam.Gameplay
                 Check(story.DevelopedCount == 0 && !SaveGame.HasSave, "Dirty start");
                 if (player.InputLocked) typeof(IntroLetter).GetField("_skipped", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(intro, true);
                 while (player.InputLocked) yield return null;
+                Check(story.Aggression == 0 && story.scenes.All(s => !s || s.index == 0 || s.Current != PastScene.State.Visible),
+                    "Threat or story unlocked before practice");
+                var hints = FindAnyObjectByType<TutorialHints>();
+                void CheckHelp(string word)
+                {
+                    if (pass != 1) return;
+                    const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+                    var method = typeof(TutorialHints).GetMethod("PracticeReminder", flags);
+                    Check(method.Invoke(hints, new object[] { false }) == null, "Old reminder " + word);
+                    typeof(TutorialHints).GetField("_stepSince", flags).SetValue(hints, Time.time - 31f);
+                    var line = (string)method.Invoke(hints, new object[] { false });
+                    Check(line != null && line.Contains(word) && !line.Contains("%"), "Missing step " + word);
+                }
+                CheckHelp("обскура");
                 room.viewer.autoCloseSeconds = 0.7f;
                 int reveals = 0, stings = 0;
                 room.viewer.FirstStoryRevealed += () => reveals++;
                 room.viewer.Stung += () => stings++;
                 player.Teleport(room.standPoint.position, room.standPoint.rotation);
                 FindAnyObjectByType<GearPickup>().Interact(room.interactor);
+                CheckHelp("щелчка");
                 yield return new WaitForSeconds(0.5f);
                 for (int i = 0; i <= 6; i++)
                 {
@@ -162,14 +178,18 @@ namespace Jam.Gameplay
                     station.Interact(room.interactor);
                     while (station.Current == CameraStation.State.Exposing) yield return null;
                     Check(station.Current == CameraStation.State.PlateReady && station.ReadyPlate.Scenes.Contains(i), "Unmatched shot " + i);
+                    if (i == 0) CheckHelp("забрать");
                     if (pass == 1) Capture(station.ReadyPlate.Image, "negative" + i);
                     if (pass == 2) station.Interact(room.interactor);
                     if (!camera.IsCarried) Check(camera.TryPickUp(), "Camera not picked up");
+                    if (i == 0) CheckHelp("кювету");
                     player.Teleport(room.standPoint.position, room.standPoint.rotation);
                     if (ghost && ghost.isActiveAndEnabled) ghost.Calm(300f, player.transform.position);
                     room.Interact(room.interactor);
                     while (room.Busy) yield return null;
                     Check(story.DevelopedCount == i + 1 && story.DevelopedStoryShots == i && SaveGame.HasSave, "Failed development " + i);
+                    if (i == 0) Check(story.Aggression > 0 && story.scenes.Where(s => s && s.index >= 1 && s.index <= 4)
+                        .All(s => s.Current == PastScene.State.Visible), "Missing handover after practice");
                     if (pass == 1) Capture(room.viewer.image.texture, "print" + i);
                     while (room.viewer.IsOpen) yield return null;
                     Check(reveals == (i == 0 ? 0 : 1) && stings == Math.Max(0, i - 1), "Accent count " + i);

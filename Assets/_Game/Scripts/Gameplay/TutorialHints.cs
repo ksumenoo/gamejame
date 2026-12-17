@@ -70,6 +70,9 @@ namespace Jam.Gameplay
         CameraStation _station;
         StoryDirector _story;
         GearPickup _gear;
+        enum PracticeStep { None, Gear, Shutter, Collect, Develop }
+        PracticeStep _step;
+        float _stepSince;
 
         void Start()
         {
@@ -240,12 +243,14 @@ namespace Jam.Gameplay
                     PlateCounterUI.Instance.ShowHint(GameLanguage.Get("Маргарет рядом. Ищите сцены прошлого по снимкам в альбоме."));
             }
 
+            // Сюжетные ракурсы закрыты до первой проявки. Не зовём к ним во время обучения.
+            if ((_gear && !_gear.Completed) || (player && player.InputLocked)) return;
             // ---- если застрял ----
             // без текста: герой ещё раз сам поднимает обскуру
             if (!_raised && now - _tStart > stuckObscura && Thoughts.Once("stuck_obscura", stuckObscuraText, keyObscura) && hand)
                 hand.Demo(demoSeconds);
             // без текста: из комнаты с ближайшей сценой время от времени доносится щелчок затвора — эхо прошлого
-            if (_raised && !_aligned && now - _tRaised > stuckSpot)
+            if (_raised && !_aligned && portable && portable.IsCarried && now - _tRaised > stuckSpot)
             {
                 Thoughts.Once("stuck_spot", stuckSpotText);
                 EchoEvery(ref _nextEcho, 9f, NearestViewPoint(), "scene_align");
@@ -280,10 +285,33 @@ namespace Jam.Gameplay
             }
 
             bool tutorialComplete = !_gear || _gear.Completed;
-            string objective = PhotoObjective(tutorialComplete);
+            string objective = PracticeReminder(tutorialComplete) ?? PhotoObjective(tutorialComplete);
             if (player && player.IsSneaking && !player.ForceSneak) objective = GameLanguage.Get("Тихий шаг\n") + objective;
             hud.ShowObjective(objective, _story.DevelopedStoryShots,
                 tutorialComplete ? _story.StoryShotTotal : 0);
+        }
+
+        string PracticeReminder(bool complete)
+        {
+            if (complete) return null;
+            var step = GearPickup.Waiting ? PracticeStep.Gear :
+                _station.Current == CameraStation.State.Exposing ? PracticeStep.None :
+                _station.Current == CameraStation.State.PlateReady ? PracticeStep.Collect :
+                inventory && inventory.Count > 0 ? PracticeStep.Develop : PracticeStep.Shutter;
+            if (_step != step)
+            {
+                _step = step;
+                _stepSince = Time.time;
+            }
+            if (Time.time - _stepSince < 30f) return null;
+            return step switch
+            {
+                PracticeStep.Gear => GameLanguage.Get("Под красной лампой на столе лежит обскура. Наведите на неё взгляд и нажмите E."),
+                PracticeStep.Shutter when !_station.holdToExpose => GameLanguage.Get("В прихожей подойдите к штативу. Нажмите E и дождитесь щелчка."),
+                PracticeStep.Collect when _station.CollectTutorialCamera => GameLanguage.Get("Посмотрите на штатив в прихожей и нажмите F, чтобы забрать камеру с пластиной."),
+                PracticeStep.Develop => GameLanguage.Get("Вернитесь к красной лампе. Посмотрите на кювету и нажмите E."),
+                _ => null
+            };
         }
 
         string PhotoObjective(bool tutorialComplete)

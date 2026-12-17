@@ -29,6 +29,10 @@
 Учебный снимок готов. Следующие ракурсы подскажет альбом.	Practice photograph developed. Look in the album for your next shot.
 Снимок добавлен в альбом.	Photograph added to the album.
 Добавлено в альбом: {0}	Photos added to the album: {0}
+Под красной лампой на столе лежит обскура. Наведите на неё взгляд и нажмите E.	Look at the camera obscura on the table under the red light and press %Use%.	Под красной лампой на столе лежит обскура. Наведите на неё взгляд и нажмите %Use%.
+В прихожей подойдите к штативу. Нажмите E и дождитесь щелчка.	Approach the tripod in the entrance hall. Press %Use% and wait for the click.	В прихожей подойдите к штативу. Нажмите %Use% и дождитесь щелчка.
+Посмотрите на штатив в прихожей и нажмите F, чтобы забрать камеру с пластиной.	Look at the tripod in the entrance hall and press %Tripod% to take the camera and plate.	Посмотрите на штатив в прихожей и нажмите %Tripod%, чтобы забрать камеру с пластиной.
+Вернитесь к красной лампе. Посмотрите на кювету и нажмите E.	Go back to the red light. Look at the developing tray and press %Use%.	Вернитесь к красной лампе. Посмотрите на кювету и нажмите %Use%.
 Эта сцена уже засчитана. Найдите в альбоме другой ракурс.	You've already captured this scene. Try a different view from the album.
 Пластина не засчитана. Проверьте ракурс и попробуйте снова.	This plate doesn't match the scene. Check the angle and try again.
 Зачтено: {0} · повторов: {1} · нужно переснять: {2}	Accepted: {0} · duplicates: {1} · retakes: {2}
